@@ -1,0 +1,21 @@
+{
+  "AppID": "tt69521feff719f5da01",
+  "CardAppID": "tt495c3fe1d717d5ca22",
+  "PlanName": "暗夜狼人杀 - 单人逻辑推理对局计划",
+  "TemplateType": 5,
+  "TemplateStyleType": 6,
+  "DataFetchMode": "dynamic",
+  "CardBackgroundUrl": "https://lf-aihub.douyinpic.com/obj/developer/card_7703969601052379938_ext/ba2ef9c2f076.png",
+  "BgMusicUrl": "https://lf-aihub.douyinvod.com/obj/developer/card_7703969601052379938_ext/a1a7e4139985.mp3",
+  "Button": "开启完整对局",
+  "RecommendReasonPrefix": "开启暗夜",
+  "RecommendReasonSuffix": "狼人杀对局",
+  "PrimaryColor": "#093534",
+  "ContentInfoList": [
+    {
+      "PageIndex": "pages/index/index",
+      "PageURL": "https://www.iesdouyin.com/share/microapp/?token=REI1OERCRTY1MzgwNzZqdm1ienVh&share_channel=copy"
+    }
+  ],
+  "BgmConfig": { "auto_play": true, "landing_behavior": "pause", "bgm_ducking_volume": 0.2 }
+}
