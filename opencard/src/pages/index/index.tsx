@@ -20,16 +20,33 @@ import { WEREWOLF_ASSETS, type RoleId } from '@/assets/werewolf-assets'
 import {
   ROLE_METAS,
   buildScenarioForRole,
-  drawRandomThreeChoices,
   type QuickSuspectOption,
   type QuickTrialScenario,
 } from '@/game/quick-scenarios'
 import './index.css'
 
-type CardStage = 'entry' | 'draw' | 'trial' | 'verdict'
+type CardStage = 'entry' | 'trial' | 'verdict'
 
 const ALL_ROLES: RoleId[] = ['werewolf', 'seer', 'witch', 'hunter', 'villager']
-const SLOT_LABELS = ['壹号星牌', '贰号星牌', '叁号星牌']
+
+function pickRandomRole(prevRole?: RoleId): RoleId {
+  const pool = prevRole ? ALL_ROLES.filter((r) => r !== prevRole) : ALL_ROLES
+  const idx = Math.floor(Math.random() * pool.length)
+  return pool[idx] ?? 'seer'
+}
+
+function splitSpeechSpeaker(line: string): { speaker: string; body: string } {
+  const colonIdx = line.indexOf('：')
+  const asciiColonIdx = line.indexOf(':')
+  const idx = colonIdx >= 0 ? colonIdx : asciiColonIdx
+  if (idx > 0 && idx <= 10) {
+    return {
+      speaker: line.slice(0, idx).trim(),
+      body: line.slice(idx + 1).trim(),
+    }
+  }
+  return { speaker: '场上发言', body: line }
+}
 
 function useActualTti(ready: boolean, stage = 'game_ready') {
   const pageRef = useRef(Taro.getCurrentInstance().page)
@@ -69,32 +86,19 @@ export default function IndexPage() {
   const mountedRef = useRef(true)
   const bootstrappedRef = useRef(false)
   const loadDataRef = useRef<OpenCardLoadData>()
-  const flipTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [cardData, setCardData] = useState<CardData>(() => localCardData)
   const [isCompact, setIsCompact] = useState(false)
   const [stage, setStage] = useState<CardStage>('entry')
-  const [deckChoices, setDeckChoices] = useState<RoleId[]>(() => drawRandomThreeChoices())
-  const [flippingSlot, setFlippingSlot] = useState<number | null>(null)
   const [scenario, setScenario] = useState<QuickTrialScenario | null>(null)
   const [selectedSuspect, setSelectedSuspect] = useState<QuickSuspectOption | null>(null)
+  const [animRound, setAnimRound] = useState(0)
 
   useActualTti(Boolean(cardData), 'game_ready')
-
-  useDidHide(() => {
-    if (flipTimerRef.current) {
-      clearTimeout(flipTimerRef.current)
-      flipTimerRef.current = null
-      setFlippingSlot(null)
-    }
-  })
 
   useEffect(() => {
     return () => {
       mountedRef.current = false
-      if (flipTimerRef.current) {
-        clearTimeout(flipTimerRef.current)
-      }
     }
   }, [])
 
@@ -151,50 +155,28 @@ export default function IndexPage() {
     tryBootstrapCardData()
   })
 
-  const handleStartDraw = useCallback(() => {
-    setDeckChoices(drawRandomThreeChoices())
-    setFlippingSlot(null)
+  // 点击入口直接随机揭示玩家身份并开始首日对跳破局（省去多余选牌中间页）
+  const handleStartDirect = useCallback(() => {
+    const nextRole = pickRandomRole(scenario?.playerRole)
+    setScenario(buildScenarioForRole(nextRole))
     setSelectedSuspect(null)
-    setStage('draw')
-  }, [])
-
-  const handlePickCard = useCallback(
-    (slotIndex: number) => {
-      if (flippingSlot !== null) return
-      const pickedRole = deckChoices[slotIndex] ?? 'seer'
-      setFlippingSlot(slotIndex)
-      if (flipTimerRef.current) {
-        clearTimeout(flipTimerRef.current)
-      }
-      flipTimerRef.current = setTimeout(() => {
-        if (!mountedRef.current) return
-        setScenario(buildScenarioForRole(pickedRole))
-        setSelectedSuspect(null)
-        setFlippingSlot(null)
-        setStage('trial')
-      }, 240)
-    },
-    [deckChoices, flippingSlot],
-  )
+    setAnimRound((n) => n + 1)
+    setStage('trial')
+  }, [scenario?.playerRole])
 
   const handleVoteSuspect = useCallback((option: QuickSuspectOption) => {
     setSelectedSuspect(option)
+    setAnimRound((n) => n + 1)
     setStage('verdict')
   }, [])
-
-  const handleInternalLeftAction = useCallback(() => {
-    if (stage === 'draw') {
-      setStage('entry')
-      return
-    }
-    handleStartDraw()
-  }, [stage, handleStartDraw])
 
   // 全卡唯一落地页跳转入口（跨状态统一复用同一入口节点）
   const handleEnterFullMatch = useCallback(() => {
     const taro = taroRef.current
     if (!taro) return
-    const roleParam = scenario?.playerRole ? `&cardRole=${encodeURIComponent(scenario.playerRole)}` : ''
+    const roleParam = scenario?.playerRole
+      ? `&cardRole=${encodeURIComponent(scenario.playerRole)}`
+      : ''
     void navigateToMiniProgram(taro, {
       path: `pages/index/index?fromCard=1${roleParam}`,
     }).catch((error: unknown) => {
@@ -216,16 +198,10 @@ export default function IndexPage() {
   const exiledRoleMeta = selectedSuspect ? ROLE_METAS[selectedSuspect.actualRole] : null
 
   const leftActionLabel =
-    stage === 'entry'
-      ? '开始抽牌'
-      : stage === 'draw'
-        ? '返回封面'
-        : stage === 'trial'
-          ? '重抽身份'
-          : '再抽一局'
+    stage === 'entry' ? '开始游戏' : stage === 'trial' ? '换一局身份' : '再来一局'
 
   const landingButtonLabel =
-    stage === 'trial' || stage === 'verdict' ? '进入完整9人局' : '完整9人局'
+    stage === 'entry' ? '完整9人局' : '进入完整9人局'
 
   const isEntryStage = stage === 'entry'
   const displayedRole: RoleId | null =
@@ -234,6 +210,9 @@ export default function IndexPage() {
       : stage === 'trial' && scenario
         ? scenario.playerRole
         : null
+
+  const bubbleA = scenario ? splitSpeechSpeaker(scenario.speechA) : null
+  const bubbleB = scenario ? splitSpeechSpeaker(scenario.speechB) : null
 
   return (
     <View
@@ -247,7 +226,6 @@ export default function IndexPage() {
         className="widget-body ww-body"
         __lynx_timing_flag="__lynx_timing_actual_fmp"
       >
-        {/* 连续暗夜丝绒星轨环境层：首屏全显，内页保留微光纹理与烛光暖晕消除死黑平涂 */}
         <Image
           className={isEntryStage ? 'ww-entry-image' : 'ww-entry-image is-ambient'}
           src={WEREWOLF_ASSETS.entryCover}
@@ -255,7 +233,6 @@ export default function IndexPage() {
         />
         {isEntryStage ? null : <View className="ww-ambient-glow" />}
 
-        {/* 预解码角色立绘缓存层：仅在用户点击「开始抽牌」离开首屏后挂载，不抢占首屏封面带宽，且在抽牌/发言期提前解码确保揭晓0黑框 */}
         {isEntryStage ? null : (
           <View className="ww-preload-cache">
             {ALL_ROLES.map((rid) => (
@@ -274,67 +251,38 @@ export default function IndexPage() {
             <View className="ww-entry-content">
               <View className="ww-entry-top-bar">
                 <View className="ww-gold-pill">
-                  <Text className="ww-gold-pill-text">☾ 9人预女猎标准局 · 随机身份</Text>
+                  <Text className="ww-gold-pill-text">☾ 9人标准局 · 随机身份逻辑对局</Text>
                 </View>
               </View>
               <View className="ww-entry-copy-box">
-                <Text className="ww-entry-heading">✦ 暗夜圆桌已启 · 抽取本局底牌 ✦</Text>
+                <Text className="ww-entry-heading">✦ 暗夜狼人杀推理局 ✦</Text>
                 {isCompact ? null : (
                   <Text className="ww-entry-sub">
-                    翻开塔罗身份体验首日对跳破局，或直入完整昼夜推理
+                    点击即刻随机分配身份开局，从发言气泡识破真假预言家
                   </Text>
                 )}
               </View>
             </View>
           ) : null}
 
-          {stage === 'draw' ? (
-            <View className="ww-draw-content">
-              <View className="ww-panel-header">
-                <Text className="ww-ornament-line">─── ✦ 暗夜洗牌完毕 ✦ ───</Text>
-                <Text className="ww-panel-title">点击任一星盘暗牌 · 揭晓本局身份</Text>
-                {isCompact ? null : (
-                  <Text className="ww-panel-sub">3狼人 · 预言家 · 女巫 · 猎人 · 3平民</Text>
-                )}
-              </View>
-              <View className="ww-draw-row">
-                {deckChoices.map((roleId, idx) => {
-                  const isFlipping = flippingSlot === idx
-                  const cardClass = isFlipping ? 'ww-tarot-slot is-flipping' : 'ww-tarot-slot'
-                  const slotLabel = SLOT_LABELS[idx] ?? '暗夜星牌'
-                  return (
-                    <View
-                      key={`${roleId}-${idx}`}
-                      className={cardClass}
-                      ariaLabel={`抽取${slotLabel}`}
-                      onClick={() => handlePickCard(idx)}
-                    >
-                      <View className="ww-tarot-frame">
-                        <Image
-                          className="ww-tarot-img"
-                          src={WEREWOLF_ASSETS.cardBack}
-                          mode="aspectFill"
-                        />
-                      </View>
-                      <Text className="ww-slot-caption">{slotLabel}</Text>
-                    </View>
-                  )
-                })}
-              </View>
-            </View>
-          ) : null}
-
-          {stage === 'trial' && scenario && activeRoleMeta && displayedRole ? (
-            <View className="ww-trial-wrap">
+          {stage === 'trial' &&
+          scenario &&
+          activeRoleMeta &&
+          displayedRole &&
+          bubbleA &&
+          bubbleB ? (
+            <View key={`trial-${animRound}`} className="ww-trial-wrap">
               {isCompact ? null : (
                 <View className="ww-trial-topbar">
-                  <Text className="ww-trial-topbar-title">☾ 第壹日 · 真假预言家对跳指认</Text>
-                  <Text className="ww-trial-topbar-badge">{`✦ ${activeRoleMeta.campLabel}`}</Text>
+                  <Text className="ww-trial-topbar-title">
+                    {`✦ 你的身份：${scenario.playerSeat}号·${activeRoleMeta.name}`}
+                  </Text>
+                  <Text className="ww-trial-topbar-badge">{activeRoleMeta.campLabel}</Text>
                 </View>
               )}
               <View className="ww-trial-main">
                 <View className="ww-role-column">
-                  <View className="ww-role-card-box">
+                  <View className="ww-role-card-box ww-anim-card-flip">
                     {ALL_ROLES.map((rid) => (
                       <Image
                         key={rid}
@@ -362,14 +310,24 @@ export default function IndexPage() {
                 </View>
 
                 <View className="ww-clue-column">
-                  <View className="ww-clue-banner">
-                    <Text className="ww-clue-banner-text">{scenario.privateClue}</Text>
+                  <Text className="ww-private-tip">{scenario.privateClue}</Text>
+
+                  {/* 聊天气泡 1 */}
+                  <View className="ww-chat-item ww-anim-bubble-1">
+                    <Text className="ww-chat-sender">{bubbleA.speaker}</Text>
+                    <View className="ww-chat-bubble">
+                      <Text className="ww-chat-text">{bubbleA.body}</Text>
+                    </View>
                   </View>
-                  <View className="ww-speech-box">
-                    <Text className="ww-speech-line">{scenario.speechA}</Text>
-                    <Text className="ww-speech-line">{scenario.speechB}</Text>
+
+                  {/* 聊天气泡 2 */}
+                  <View className="ww-chat-item ww-anim-bubble-2">
+                    <Text className="ww-chat-sender">{bubbleB.speaker}</Text>
+                    <View className="ww-chat-bubble is-rival">
+                      <Text className="ww-chat-text">{bubbleB.body}</Text>
+                    </View>
                   </View>
-                  <Text className="ww-vote-prompt">{scenario.promptText}</Text>
+
                   <View className="ww-suspect-row">
                     {scenario.options.map((opt) => (
                       <View
@@ -378,7 +336,7 @@ export default function IndexPage() {
                         ariaLabel={`投票放逐${opt.tag}`}
                         onClick={() => handleVoteSuspect(opt)}
                       >
-                        <Text className="ww-suspect-chip-text">{`放逐 ${opt.seat}号`}</Text>
+                        <Text className="ww-suspect-chip-text">{`投 ${opt.seat}号`}</Text>
                       </View>
                     ))}
                   </View>
@@ -387,11 +345,15 @@ export default function IndexPage() {
             </View>
           ) : null}
 
-          {stage === 'verdict' && scenario && selectedSuspect && exiledRoleMeta && displayedRole ? (
-            <View className="ww-trial-wrap">
+          {stage === 'verdict' &&
+          scenario &&
+          selectedSuspect &&
+          exiledRoleMeta &&
+          displayedRole ? (
+            <View key={`verdict-${animRound}`} className="ww-trial-wrap">
               {isCompact ? null : (
                 <View className="ww-trial-topbar">
-                  <Text className="ww-trial-topbar-title">✦ 公投揭晓 · 放逐席位真实底牌</Text>
+                  <Text className="ww-trial-topbar-title">✦ 放逐席位真实底牌揭晓</Text>
                   <Text className="ww-trial-topbar-badge">{exiledRoleMeta.campLabel}</Text>
                 </View>
               )}
@@ -400,8 +362,8 @@ export default function IndexPage() {
                   <View
                     className={
                       exiledRoleMeta.camp === 'wolf'
-                        ? 'ww-role-card-box is-revealed-wolf'
-                        : 'ww-role-card-box is-revealed'
+                        ? 'ww-role-card-box is-revealed-wolf ww-anim-card-flip'
+                        : 'ww-role-card-box is-revealed ww-anim-card-flip'
                     }
                   >
                     {ALL_ROLES.map((rid) => (
@@ -425,7 +387,7 @@ export default function IndexPage() {
                     }
                   >
                     <Text className="ww-role-tag-text">
-                      {`${selectedSuspect.seat}号底牌 · ${exiledRoleMeta.name}`}
+                      {`${selectedSuspect.seat}号 · ${exiledRoleMeta.name}`}
                     </Text>
                   </View>
                 </View>
@@ -434,22 +396,17 @@ export default function IndexPage() {
                   <View
                     className={
                       selectedSuspect.isBestChoice
-                        ? 'ww-verdict-badge is-gold'
-                        : 'ww-verdict-badge is-crimson'
+                        ? 'ww-verdict-badge is-gold ww-anim-bubble-1'
+                        : 'ww-verdict-badge is-crimson ww-anim-bubble-1'
                     }
                   >
                     <Text className="ww-verdict-badge-text">
                       {`✦ ${selectedSuspect.outcomeTitle}`}
                     </Text>
                   </View>
-                  <View className="ww-verdict-detail">
+                  <View className="ww-chat-bubble is-verdict ww-anim-bubble-2">
                     <Text className="ww-verdict-text">{selectedSuspect.explanation}</Text>
                   </View>
-                  {isCompact ? null : (
-                    <Text className="ww-verdict-hint">
-                      完整9人局含夜晚狼预女技能、顺位发言与平票PK复盘
-                    </Text>
-                  )}
                 </View>
               </View>
             </View>
@@ -460,7 +417,7 @@ export default function IndexPage() {
           <View
             className={isEntryStage ? 'ww-btn-primary' : 'ww-btn-ghost'}
             ariaLabel={leftActionLabel}
-            onClick={handleInternalLeftAction}
+            onClick={handleStartDirect}
           >
             <Text className={isEntryStage ? 'ww-btn-primary-text' : 'ww-btn-ghost-text'}>
               {leftActionLabel}

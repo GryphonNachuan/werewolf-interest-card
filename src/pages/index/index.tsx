@@ -1,13 +1,12 @@
 /**
- * 暗夜狼人杀推理局 —— 兴趣卡落地页（一屏锁定上下 3:1 分屏环绕圆桌推理牌桌）
- * 上方 3/4：9 名玩家塔罗头像顺时针环布屏幕四周（本人固定正下方 6 点钟位），合围中央实时发言与行动舞台
- * 下方 1/4：我方专属发言组合、夜晚技能释放与公投操作舱
- * 严格遵循个人页作品规范：无底部 TabBar / 自绘页面切换栏，深色一体式首屏导航避让，Tailwind 原子类优先。
+ * 暗夜狼人杀推理局 —— 兴趣卡落地页
+ * 极简开局链路：点击进入即置身环绕圆桌，翻转提示随机身份后一键直接开局
+ * 上方 3/4：9 名玩家头像顺时针环布屏幕四周（展示生存火漆章、发言呼吸光环与票向），合围中央无框实时聊天气泡流
+ * 下方 1/4：极简单行数字键与我方发言/操作按钮舱
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { View, Text, Image, ScrollView } from '@tarojs/components'
 import Taro, {
-  useLoad,
   useDidShow,
   useDidHide,
   useUnload,
@@ -17,10 +16,10 @@ import { Button } from '@open-dy/vibecoding-sdk-taro/ui/button'
 import { Badge } from '@open-dy/vibecoding-sdk-taro/ui/badge'
 import {
   BookOpen,
-  Eye,
   FastForward,
-  FileText,
   Moon,
+  Pause,
+  Play,
   RotateCcw,
   Shield,
   Sparkles,
@@ -36,7 +35,6 @@ import {
   getAliveSeats,
   getSeat,
   proceedAfterExileResult,
-  revealHumanCard,
   startNightPhase,
   stepDaySpeech,
   stepPkSpeech,
@@ -53,7 +51,6 @@ import type {
   OutReason,
   PlayerSpeechDraft,
   PublicClaim,
-  SpeechEntry,
 } from '@/game/werewolf-types'
 
 function useActualTti(ready: boolean, stage = 'game_ready') {
@@ -101,13 +98,13 @@ const CRIMSON_BTN_STYLE = {
 } as const
 
 const MUTED_DISABLED_BTN_STYLE = {
-  backgroundColor: 'rgba(15, 23, 42, 0.88)',
-  color: 'rgba(226, 232, 240, 0.48)',
+  backgroundColor: 'rgba(15, 23, 42, 0.85)',
+  color: 'rgba(226, 232, 240, 0.45)',
 } as const
 
 const SERIF_TITLE_STYLE = {
   fontFamily: '"Songti SC", "STSong", "Noto Serif CJK SC", Georgia, serif',
-  textShadow: '0 2px 10px rgba(232, 193, 112, 0.28)',
+  textShadow: '0 2px 10px rgba(232, 193, 112, 0.25)',
 } as const
 
 const ROLE_ORDER: RoleId[] = ['werewolf', 'seer', 'witch', 'hunter', 'villager']
@@ -115,15 +112,15 @@ const ROLE_ORDER: RoleId[] = ['werewolf', 'seer', 'witch', 'hunter', 'villager']
 const PK_DEFENSE_OPTIONS: Array<{ tag: string; line: string }> = [
   {
     tag: '被狼冲票',
-    line: '我是真好人牌被狼队冲票抗推！请大家看清刚才投我的狼位，改票投对面！',
+    line: '我是好人牌被狼队冲票抗推！请看清刚才投我的狼位，改票投对面！',
   },
   {
     tag: '逻辑自洽',
-    line: '我的发言逻辑前后一致，对面才是悍跳/冲锋狼阵营，这轮出我好人必亏轮次！',
+    line: '我发言前后一致，对面才是悍跳冲锋阵营，出我好人必亏轮次！',
   },
   {
     tag: '号召改票',
-    line: '我身份干净坦荡，请场外清醒好人分清真假预言家视角，把票挂给对面！',
+    line: '我底牌干净坦荡，请场外清醒好人分清真假预言家，把票挂给对面！',
   },
 ]
 
@@ -141,9 +138,6 @@ interface PerimeterRingSeats {
   bottomRight: number
 }
 
-/**
- * 以玩家本人固定坐镇正下方 6 点钟位（bottomCenter），顺时针环绕排布其余 8 名玩家头像
- */
 function getPerimeterRingSeats(humanSeat: number): PerimeterRingSeats {
   const seatAt = (clockwiseOffset: number) =>
     ((humanSeat - 1 + clockwiseOffset) % 9) + 1
@@ -187,24 +181,24 @@ function buildSpeechPreview(
     parts.push(
       witchSilverSeat !== null
         ? `我起跳女巫，报出银水 ${witchSilverSeat}号`
-        : '我起跳女巫牌坐实神职视角',
+        : '我起跳女巫坐实神职视角',
     )
   } else if (draft.claim === 'hunter') {
-    parts.push('我亮出猎人底牌威慑全场，谁冲我直接猎弩带走')
+    parts.push('我亮猎人牌威慑全场，谁冲我直接猎弩带走')
   } else if (draft.claim === 'villager') {
-    parts.push('我认闭眼平民好人牌坦荡表水')
+    parts.push('我认闭眼平民牌坦荡表水')
   } else {
     parts.push('好人阵营视角盘逻辑')
   }
 
   if (draft.claim !== 'seer' && draft.supportSeat !== null) {
-    parts.push(`明确站边认可 ${draft.supportSeat}号为好人`)
+    parts.push(`站边认可 ${draft.supportSeat}号为好人`)
   }
 
   if (draft.accuseSeat !== null) {
-    parts.push(`重点怀疑并号召归票放逐 ${draft.accuseSeat}号！`)
+    parts.push(`怀疑并归票放逐 ${draft.accuseSeat}号！`)
   } else {
-    parts.push('暂不强行归票，听完后置位发言再定票型。')
+    parts.push('暂不强行归票，听完后置位再定票型。')
   }
 
   return parts.join('，')
@@ -212,16 +206,18 @@ function buildSpeechPreview(
 
 export default function Index() {
   const [match, setMatch] = useState<MatchState>(() => createNewMatch())
-  const [entryNotice, setEntryNotice] = useState<string>('')
   const [selectedTarget, setSelectedTarget] = useState<number | null>(null)
   const [speechStep, setSpeechStep] = useState<SpeechComposerStep>('claim')
   const [pkOptionIdx, setPkOptionIdx] = useState<number>(0)
+  const [autoFlowPaused, setAutoFlowPaused] = useState<boolean>(false)
+  const [pageVisible, setPageVisible] = useState<boolean>(true)
 
   const [showIdentityModal, setShowIdentityModal] = useState(false)
   const [showRuleModal, setShowRuleModal] = useState(false)
-  const [showLogModal, setShowLogModal] = useState(false)
   const [showTruthModal, setShowTruthModal] = useState(false)
   const [inspectSeatNum, setInspectSeatNum] = useState<number | null>(null)
+
+  const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const [speechDraft, setSpeechDraft] = useState<PlayerSpeechDraft>({
     claim: 'none',
@@ -233,15 +229,15 @@ export default function Index() {
 
   useActualTti(true, 'game_ready')
 
-  useLoad((query) => {
-    if (query?.fromCard === '1') {
-      const cardRole = typeof query?.cardRole === 'string' ? (query.cardRole as RoleId) : null
-      const roleTitle = cardRole && ROLE_SPECS[cardRole] ? ROLE_SPECS[cardRole].name : null
-      setEntryNotice(
-        roleTitle
-          ? `已从外层试推局（${roleTitle}视角）入场 · 本局9人席位已重新随机洗牌`
-          : '已从外层兴趣卡入场 · 本局9人席位与底牌已随机分配',
-      )
+  useDidShow(() => {
+    setPageVisible(true)
+  })
+
+  useDidHide(() => {
+    setPageVisible(false)
+    if (autoTimerRef.current) {
+      clearTimeout(autoTimerRef.current)
+      autoTimerRef.current = null
     }
   })
 
@@ -286,6 +282,62 @@ export default function Index() {
     currentSpeakerSeat === match.humanSeat &&
     humanPlayer.alive
 
+  const isAiSpeakingNow =
+    (match.phase === 'day_speech' &&
+      !isHumanSpeaking &&
+      currentSpeakerSeat !== null) ||
+    (match.phase === 'day_pk_speech' &&
+      !isHumanPkSpeaking &&
+      currentSpeakerSeat !== null)
+
+  const hasAnyModalOpen =
+    showIdentityModal ||
+    showRuleModal ||
+    showTruthModal ||
+    inspectSeatNum !== null
+
+  // AI 发言自动逐条弹出为聊天气泡（轮到玩家发言、投票或弹窗打开时自动停驻）
+  useEffect(() => {
+    if (autoTimerRef.current) {
+      clearTimeout(autoTimerRef.current)
+      autoTimerRef.current = null
+    }
+    if (!pageVisible || autoFlowPaused || hasAnyModalOpen || !isAiSpeakingNow) {
+      return undefined
+    }
+    autoTimerRef.current = setTimeout(() => {
+      setMatch((m) => {
+        if (m.phase === 'day_speech') {
+          const speaker = m.speechQueue[m.speechCursor] ?? null
+          if (speaker !== null && speaker !== m.humanSeat) {
+            return stepDaySpeech(m)
+          }
+        } else if (m.phase === 'day_pk_speech') {
+          const speaker = m.pkCandidates[m.pkSpeechCursor] ?? null
+          if (speaker !== null && speaker !== m.humanSeat) {
+            return stepPkSpeech(m)
+          }
+        }
+        return m
+      })
+    }, 1850)
+
+    return () => {
+      if (autoTimerRef.current) {
+        clearTimeout(autoTimerRef.current)
+        autoTimerRef.current = null
+      }
+    }
+  }, [
+    pageVisible,
+    autoFlowPaused,
+    hasAnyModalOpen,
+    isAiSpeakingNow,
+    match.phase,
+    match.speechCursor,
+    match.pkSpeechCursor,
+  ])
+
   useEffect(() => {
     if (isHumanSpeaking) {
       setSpeechStep('claim')
@@ -313,19 +365,16 @@ export default function Index() {
   const handleRestartMatch = useCallback(() => {
     setMatch(createNewMatch())
     setSelectedTarget(null)
+    setAutoFlowPaused(false)
     setInspectSeatNum(null)
     setShowIdentityModal(false)
-    setShowLogModal(false)
     setShowTruthModal(false)
   }, [])
 
-  const handleFlipDealCard = useCallback(() => {
-    setMatch((m) => revealHumanCard(m))
-  }, [])
-
-  const handleEnterFirstNight = useCallback(() => {
-    setEntryNotice('')
+  // 提示身份后一键直接开始对局
+  const handleDirectStartGame = useCallback(() => {
     setSelectedTarget(null)
+    setAutoFlowPaused(false)
     setMatch((m) => startNightPhase(m))
   }, [])
 
@@ -334,56 +383,19 @@ export default function Index() {
     match.phase === 'night_seer' ||
     match.phase === 'night_witch'
 
-  // 本轮最新发言条目（供中央圆桌舞台聚光展示）
-  const latestRoundSpeech: SpeechEntry | null = useMemo(() => {
-    for (let i = match.publicLogs.length - 1; i >= 0; i -= 1) {
-      const entry = match.publicLogs[i]
-      if (!entry.isSystem && entry.round === match.round) {
-        return entry
-      }
-    }
-    return null
-  }, [match.publicLogs, match.round])
+  // 过滤掉冗余的初始化提示，只保留真正的昼夜进程与玩家聊天气泡
+  const chatFeedEntries = useMemo(
+    () => match.publicLogs.filter((entry) => entry.stageLabel !== '牌局就绪'),
+    [match.publicLogs],
+  )
 
-  // 最近一条遗言或系统播报（供票型结算台同步呈现）
-  const latestRoundLastWords: SpeechEntry | null = useMemo(() => {
-    for (let i = match.publicLogs.length - 1; i >= 0; i -= 1) {
-      const entry = match.publicLogs[i]
-      if (!entry.isSystem && entry.stageLabel.includes('遗言') && entry.round === match.round) {
-        return entry
-      }
-    }
-    return null
-  }, [match.publicLogs, match.round])
-
-  // 场上已起跳身份汇总（供公投阶段快速复盘）
-  const claimedSummaryText = useMemo(() => {
-    const claimed = match.seats.filter((s) => s.publicClaim !== 'none')
-    if (claimed.length === 0) return '场上暂无人公开跳神'
-    return claimed
-      .map(
-        (s) =>
-          `${s.seat}号[${CLAIM_LABELS[s.publicClaim]}]${s.alive ? '' : '(出)'}`,
-      )
-      .join(' · ')
-  }, [match.seats])
-
-  // 票型分组汇总（被投目标 -> 投票者列表）
-  const voteGroups = useMemo(() => {
-    const rec = match.latestVoteRecord
-    if (!rec) return []
-    const map = new Map<number | null, number[]>()
-    for (const v of rec.votes) {
-      const list = map.get(v.targetSeat) ?? []
-      list.push(v.voterSeat)
-      map.set(v.targetSeat, list)
-    }
-    return Array.from(map.entries()).sort((a, b) => {
-      if (a[0] === null) return 1
-      if (b[0] === null) return -1
-      return b[1].length - a[1].length
-    })
-  }, [match.latestVoteRecord])
+  const chatScrollAnchorId = useMemo(
+    () =>
+      `ww-chat-end-${chatFeedEntries.length}-${match.phase}-${
+        currentSpeakerSeat ?? 0
+      }`,
+    [chatFeedEntries.length, match.phase, currentSpeakerSeat],
+  )
 
   const inspectedPlayer =
     inspectSeatNum !== null ? getSeat(match, inspectSeatNum) : null
@@ -401,9 +413,9 @@ export default function Index() {
   const isPkVoter =
     humanPlayer.alive && !match.pkCandidates.includes(match.humanSeat)
 
-  // 点击四周任意玩家头像：技能/投票/发言选人阶段直接锁定目标，其余时刻查阅发言档案或自身底牌
   const handleAvatarTap = useCallback(
     (seatNum: number) => {
+      if (match.phase === 'deal') return
       const targetSeat = getSeat(match, seatNum)
 
       if (match.phase === 'night_wolf') {
@@ -421,7 +433,7 @@ export default function Index() {
         }
       } else if (match.phase === 'night_witch') {
         if (match.witchPoisonLeft && targetSeat.alive && !targetSeat.isHuman) {
-          setSelectedTarget(seatNum)
+          setSelectedTarget((prev) => (prev === seatNum ? null : seatNum))
           return
         }
       } else if (match.phase === 'hunter_shoot') {
@@ -477,14 +489,16 @@ export default function Index() {
     ],
   )
 
-  // 渲染四周环绕的单个玩家头像节点（含3:4塔罗立绘、生存印章、跳神角标、发言光环与投票轨迹）
   const renderPerimeterAvatar = (seatNum: number) => {
     const s = getSeat(match, seatNum)
-    const isSpeaking = currentSpeakerSeat === s.seat && s.alive
+    const isSpeaking =
+      match.phase !== 'deal' && currentSpeakerSeat === s.seat && s.alive
     const isWolfMate =
       humanPlayer.role === 'werewolf' && s.role === 'werewolf'
     const showRealRole =
-      match.phase === 'game_over' || s.isHuman || isWolfMate
+      match.phase === 'game_over' ||
+      s.isHuman ||
+      (match.phase !== 'deal' && isWolfMate)
     const seerChecked =
       humanPlayer.role === 'seer'
         ? match.realSeerChecks.find((c) => c.targetSeat === s.seat)
@@ -511,18 +525,18 @@ export default function Index() {
       ? WEREWOLF_ASSETS.roles[s.role]
       : WEREWOLF_ASSETS.cardBack
 
-    const frameBorderClass = isTargeted
-      ? 'border-2 border-rose-400 shadow-md'
+    const frameStateClass = isTargeted
+      ? 'border-2 border-rose-400 ww-avatar-locked'
       : isSpeaking
-        ? 'border-2 border-amber-300 shadow-md'
+        ? 'border-2 border-amber-300 ww-avatar-speaking'
         : s.isHuman && s.alive
-          ? 'border-2 border-amber-400/85'
+          ? 'border-2 border-amber-400/80'
           : !s.alive
-            ? 'border border-slate-800 opacity-60'
-            : 'border border-amber-500/35'
+            ? 'border border-slate-800 opacity-55'
+            : 'border border-amber-500/30'
 
     let statusText = '在场'
-    let statusClass = 'bg-slate-900/90 text-slate-300 border border-slate-800'
+    let statusClass = 'bg-slate-900/80 text-slate-400'
 
     if (match.phase === 'exile_result' && voteCastByThisSeat !== undefined) {
       statusText =
@@ -531,49 +545,45 @@ export default function Index() {
           : '弃票'
       statusClass =
         voteCastByThisSeat.targetSeat !== null
-          ? 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
-          : 'bg-slate-900 text-slate-400 border border-slate-800'
+          ? 'bg-amber-500/20 text-amber-200 border border-amber-400/35'
+          : 'bg-slate-900 text-slate-500'
     } else if (isTargeted) {
-      statusText = '◎锁定'
-      statusClass = 'bg-rose-500/30 text-rose-200 border border-rose-400/60 font-semibold'
+      statusText = '已锁定'
+      statusClass = 'bg-rose-500/30 text-rose-200 font-semibold'
     } else if (isSpeaking) {
       statusText = '发言中'
-      statusClass = 'bg-amber-400/25 text-amber-200 border border-amber-300/60 font-semibold'
+      statusClass = 'bg-amber-400/25 text-amber-200 font-semibold'
     } else if (!s.alive) {
-      statusText = showRealRole ? ROLE_SPECS[s.role].name : '已出局'
-      statusClass = 'bg-slate-950/90 text-slate-500 border border-slate-800/80'
+      statusText = showRealRole ? ROLE_SPECS[s.role].name : '出局'
+      statusClass = 'bg-slate-950/80 text-slate-500'
     } else if (showRealRole) {
       statusText = ROLE_SPECS[s.role].name
       statusClass =
         s.role === 'werewolf'
-          ? 'bg-rose-950/90 text-rose-200 border border-rose-400/40'
-          : 'bg-amber-500/20 text-amber-200 border border-amber-400/40'
+          ? 'bg-rose-950/85 text-rose-200'
+          : 'bg-amber-500/15 text-amber-200'
     } else if (s.publicClaim !== 'none') {
       statusText = CLAIM_LABELS[s.publicClaim]
-      statusClass = 'bg-indigo-950/90 text-indigo-200 border border-indigo-400/40'
+      statusClass = 'bg-indigo-950/85 text-indigo-200'
     }
 
     return (
       <View
         key={s.seat}
         onClick={() => handleAvatarTap(s.seat)}
-        className="w-14 shrink-0 flex flex-col items-center select-none"
+        className="w-14 shrink-0 flex flex-col items-center select-none transition-transform active:scale-95"
       >
         <View
-          className={`relative w-12 h-14 rounded-lg overflow-hidden bg-slate-900 ${frameBorderClass}`}
+          className={`relative w-12 h-14 rounded-lg overflow-hidden bg-slate-900 transition-all duration-200 ${frameStateClass}`}
         >
-          <Image
-            src={avatarSrc}
-            mode="aspectFill"
-            className="w-full h-full"
-          />
+          <Image src={avatarSrc} mode="aspectFill" className="w-full h-full" />
 
-          {/* 左上角座位铭牌 */}
+          {/* 左上角极简席位号 */}
           <View
             className={`absolute top-0 left-0 px-1 py-0.5 rounded-br ${
               s.isHuman
                 ? 'bg-amber-400 text-slate-950'
-                : 'bg-slate-950/90 text-amber-100 border-r border-b border-amber-400/35'
+                : 'bg-slate-950/85 text-amber-100'
             }`}
           >
             <Text
@@ -585,7 +595,7 @@ export default function Index() {
             </Text>
           </View>
 
-          {/* 右上角查验/狼友/PK角标 */}
+          {/* 右上角查验/狼友/PK微章 */}
           {seerChecked !== undefined ? (
             <View
               className={`absolute top-0 right-0 px-1 py-0.5 rounded-bl ${
@@ -600,7 +610,7 @@ export default function Index() {
                 {seerChecked.isWolf ? '杀' : '金'}
               </Text>
             </View>
-          ) : isWolfMate && !s.isHuman ? (
+          ) : match.phase !== 'deal' && isWolfMate && !s.isHuman ? (
             <View className="absolute top-0 right-0 px-1 py-0.5 rounded-bl bg-rose-700">
               <Text className="block text-xs leading-none font-bold text-rose-100">
                 狼
@@ -614,10 +624,10 @@ export default function Index() {
             </View>
           ) : null}
 
-          {/* 生存状态遮罩：淘汰出局火漆章 */}
+          {/* 出局火漆落印遮罩 */}
           {!s.alive ? (
             <View className="absolute inset-0 bg-slate-950/75 flex items-center justify-center">
-              <View className="px-1 py-0.5 rounded bg-rose-950/95 border border-rose-400/70">
+              <View className="ww-stamp-slam px-1.5 py-0.5 rounded-full bg-rose-950/95 border border-rose-400/80">
                 <Text className="block text-xs leading-none font-bold text-rose-200">
                   {getOutStampText(s.outReason)}
                 </Text>
@@ -626,8 +636,7 @@ export default function Index() {
           ) : null}
         </View>
 
-        {/* 头像下方状态/身份胶囊 */}
-        <View className={`mt-0.5 w-full rounded px-1 py-0.5 text-center ${statusClass}`}>
+        <View className={`mt-0.5 w-14 rounded px-1 py-0.5 text-center ${statusClass}`}>
           <Text className="block text-xs leading-tight truncate text-center">
             {statusText}
           </Text>
@@ -641,1046 +650,857 @@ export default function Index() {
     [speechDraft, match.announcedSilverSeat],
   )
 
+  const headerPhaseTitle =
+    match.phase === 'deal'
+      ? '准备开局'
+      : match.phase === 'game_over'
+        ? '对局结束'
+        : isNightPhase
+          ? `第${match.round}夜 · 暗夜行动`
+          : match.phase === 'day_vote' || match.phase === 'day_pk_vote'
+            ? `第${match.round}天 · 放逐公投`
+            : match.phase === 'exile_result'
+              ? `第${match.round}天 · 票型揭晓`
+              : `第${match.round}天 · 圆桌发言`
+
   return (
-    <View className="h-screen max-h-screen overflow-hidden flex flex-col bg-slate-950 text-slate-100">
+    <View
+      className={`h-screen max-h-screen overflow-hidden flex flex-col text-slate-100 transition-colors duration-500 ${
+        isNightPhase ? 'bg-slate-950' : 'bg-slate-950'
+      }`}
+    >
       <CustomNavSpace />
 
-      {/* 顶部紧凑一体式状态栏（不占中间关注区，无底部 TabBar） */}
-      <View className="shrink-0 px-3 py-1.5 flex items-center justify-between gap-1.5 border-b border-amber-500/20 bg-slate-950">
-        <View className="flex items-center gap-1.5 min-w-0">
-          <View className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-500/15 border border-amber-400/40">
+      {/* 极简顶栏：左侧昼夜进度，右侧仅保留「图鉴」与「重开」 */}
+      <View className="shrink-0 px-3 py-1.5 flex items-center justify-between border-b border-amber-500/15">
+        <View className="flex items-center gap-2 min-w-0">
+          <View className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber-500/15 border border-amber-400/35">
             {isNightPhase ? (
               <Moon size={13} color="#E8C170" strokeWidth={2} />
             ) : (
               <Sun size={13} color="#E8C170" strokeWidth={2} />
             )}
           </View>
-          <View className="min-w-0">
-            <Text
-              style={SERIF_TITLE_STYLE}
-              className="block text-xs font-bold text-amber-100 whitespace-nowrap"
-            >
-              {match.phase === 'deal'
-                ? '✦ 开局随机发牌'
-                : match.phase === 'game_over'
-                  ? '✦ 终局底牌揭晓'
-                  : isNightPhase
-                    ? `☾ 第${match.round}夜·暗夜行动`
-                    : `✦ 第${match.round}天·圆桌博弈`}
-            </Text>
-            <Text className="block text-xs text-slate-400 whitespace-nowrap">
-              {`在场 ${alivePlayers.length}/9 · ${match.humanSeat}号(你)`}
-            </Text>
-          </View>
+          <Text
+            style={SERIF_TITLE_STYLE}
+            className="block text-sm font-bold text-amber-100 whitespace-nowrap"
+          >
+            {headerPhaseTitle}
+          </Text>
+          <Text className="block text-xs text-slate-400 whitespace-nowrap">
+            {`存活 ${alivePlayers.length}/9`}
+          </Text>
         </View>
 
         <View className="flex items-center gap-1.5 shrink-0">
-          {match.cardRevealed ? (
-            <Button
-              variant="outline"
-              size="xs"
-              className="border-amber-400/40 bg-slate-900/90 text-amber-200 px-2"
-              onClick={() => setShowIdentityModal(true)}
-            >
-              <Eye size={12} color="#FDE68A" strokeWidth={2} />
-              <Text className="ml-0.5 text-xs text-amber-200">底牌</Text>
-            </Button>
-          ) : null}
-          {match.phase !== 'deal' ? (
-            <Button
-              variant="outline"
-              size="xs"
-              className="border-slate-700 bg-slate-900/90 text-slate-200 px-2"
-              onClick={() => setShowLogModal(true)}
-            >
-              <FileText size={12} color="#CBD5E1" strokeWidth={2} />
-              <Text className="ml-0.5 text-xs text-slate-200">记录</Text>
-            </Button>
-          ) : null}
           <Button
             variant="outline"
             size="xs"
-            className="border-slate-700 bg-slate-900/90 text-slate-200 px-2"
+            className="border-slate-800 bg-slate-900/80 text-slate-300 px-2"
             onClick={() => setShowRuleModal(true)}
           >
             <BookOpen size={12} color="#CBD5E1" strokeWidth={2} />
-            <Text className="ml-0.5 text-xs text-slate-200">图鉴</Text>
+            <Text className="ml-1 text-xs text-slate-300">图鉴</Text>
           </Button>
           <Button
             variant="outline"
             size="xs"
-            className="border-slate-700 bg-slate-900/90 text-slate-200 px-2"
+            className="border-slate-800 bg-slate-900/80 text-slate-300 px-2"
             onClick={handleRestartMatch}
           >
             <RotateCcw size={12} color="#CBD5E1" strokeWidth={2} />
+            <Text className="ml-1 text-xs text-slate-300">重开</Text>
           </Button>
         </View>
       </View>
 
-      {/* ==================== 阶段 1：开局一屏随机抽身份仪式 ==================== */}
-      {match.phase === 'deal' ? (
-        <View className="flex-1 min-h-0 px-4 py-3 flex flex-col justify-between">
-          <View className="flex flex-col gap-2">
-            {entryNotice.length > 0 ? (
-              <View className="rounded-xl border border-amber-400/30 bg-amber-500/10 px-3 py-1.5">
-                <Text className="block text-xs text-amber-200">{entryNotice}</Text>
-              </View>
-            ) : null}
-
-            <View className="flex items-center justify-between rounded-xl border border-amber-500/25 bg-slate-900/85 px-3 py-2">
-              <Text className="text-xs text-amber-100">
-                9人标准局（3狼 · 预女猎 · 3民）
-              </Text>
-              <Badge className="bg-amber-500/20 text-amber-200 border border-amber-400/40">
-                屠边获胜
-              </Badge>
-            </View>
+      {/* ==================== 主界面：上下 3:1 分屏环绕圆桌 ==================== */}
+      <View className="flex-1 min-h-0 flex flex-col">
+        {/* -------------------- 上方 ~3/4：四周 9 人头像环 + 中央无框聊天气泡流 -------------------- */}
+        <View
+          className={`basis-3/4 min-h-0 px-2 pt-1.5 pb-1 flex flex-col justify-between overflow-hidden ${
+            isNightPhase ? 'ww-aura-night' : 'ww-aura-day'
+          }`}
+        >
+          {/* 顶边 2 席（无冗余说明牌） */}
+          <View className="shrink-0 flex items-center justify-around px-8">
+            {renderPerimeterAvatar(perimeterSeats.topLeft)}
+            {renderPerimeterAvatar(perimeterSeats.topRight)}
           </View>
 
-          <View className="flex-1 min-h-0 my-2.5 rounded-2xl border border-amber-500/30 bg-slate-900/90 p-4 flex flex-col items-center justify-center">
-            <Text
-              style={SERIF_TITLE_STYLE}
-              className="block text-base font-bold text-amber-100 mb-1"
-            >
-              {`✦ 本局你已随机落座【${match.humanSeat}号席位】 ✦`}
-            </Text>
-            <Text className="block text-xs text-slate-400 mb-3 text-center">
-              {match.cardRevealed
-                ? `已揭晓底牌【${humanRoleSpec.name}】，入夜后将坐镇圆桌正下方席位`
-                : '点击下方鎏金星盘暗牌，揭晓你的本局隐藏身份'}
-            </Text>
-
-            <View
-              className={`relative rounded-xl overflow-hidden border-2 border-amber-400/75 shadow-lg bg-slate-950 mb-3.5 shrink-0 ${
-                match.cardRevealed ? 'w-36 h-48' : 'w-44 h-60'
-              }`}
-              onClick={() => {
-                if (!match.cardRevealed) handleFlipDealCard()
-              }}
-            >
-              <Image
-                src={WEREWOLF_ASSETS.roles[humanPlayer.role]}
-                mode="aspectFill"
-                className="absolute inset-0 w-full h-full rounded-xl"
-              />
-              <Image
-                src={WEREWOLF_ASSETS.cardBack}
-                mode="aspectFill"
-                className={`absolute inset-0 w-full h-full rounded-xl transition-opacity duration-200 ${
-                  match.cardRevealed ? 'opacity-0' : 'opacity-100'
-                }`}
-              />
+          {/* 中段：左边 2 席 | 中央实时聊天气泡流 | 右边 2 席 */}
+          <View className="flex-1 min-h-0 my-1 flex items-stretch gap-1">
+            <View className="w-14 shrink-0 flex flex-col justify-around items-center">
+              {renderPerimeterAvatar(perimeterSeats.leftUpper)}
+              {renderPerimeterAvatar(perimeterSeats.leftLower)}
             </View>
 
-            {match.cardRevealed ? (
-              <View className="w-full rounded-xl bg-slate-950/90 border border-amber-500/25 p-3">
-                <View className="flex items-center justify-between mb-1">
-                  <Text
-                    style={SERIF_TITLE_STYLE}
-                    className="text-sm font-bold text-amber-100"
-                  >
-                    {`${match.humanSeat}号 · ${humanRoleSpec.name}`}
-                  </Text>
-                  <Badge
-                    className={
-                      humanRoleSpec.camp === 'wolf'
-                        ? 'bg-rose-500/20 text-rose-200 border border-rose-400/50'
-                        : 'bg-amber-500/20 text-amber-200 border border-amber-400/50'
-                    }
-                  >
-                    {humanRoleSpec.badgeText}
-                  </Badge>
-                </View>
-                <Text className="block text-xs leading-5 text-slate-300 mb-1">
-                  {humanRoleSpec.abilityDesc}
-                </Text>
-                {humanPlayer.role === 'werewolf' ? (
-                  <Text className="block text-xs font-medium text-rose-300">
-                    {`你的本局狼队友：${wolfTeammates.map((w) => `${w.seat}号`).join('、')}`}
-                  </Text>
-                ) : (
-                  <Text className="block text-xs text-amber-300/90">
-                    {`获胜目标：${humanRoleSpec.winGoal}`}
-                  </Text>
-                )}
-              </View>
-            ) : null}
-          </View>
-
-          <View className="shrink-0 flex gap-2.5">
-            {!match.cardRevealed ? (
-              <Button
-                size="lg"
-                style={GOLD_BTN_STYLE}
-                className="flex-1 border border-amber-200/50 font-bold"
-                onClick={handleFlipDealCard}
+            {/* 中央核心区：无嵌套外框，直接呈现流动聊天气泡与单行状态微条 */}
+            <View className="flex-1 min-w-0 min-h-0 flex flex-col justify-between overflow-hidden">
+              <ScrollView
+                scrollY
+                scrollWithAnimation
+                scrollIntoView={chatScrollAnchorId}
+                className="flex-1 min-h-0 w-full px-1"
               >
-                点击翻开本局身份牌
-              </Button>
-            ) : (
-              <>
-                <Button
-                  variant="outline"
-                  size="lg"
-                  className="border-amber-500/30 bg-slate-900 text-slate-200"
-                  onClick={handleRestartMatch}
-                >
-                  重洗换局
-                </Button>
-                <Button
-                  size="lg"
-                  style={GOLD_BTN_STYLE}
-                  className="flex-1 border border-amber-200/50 font-bold"
-                  onClick={handleEnterFirstNight}
-                >
-                  天黑闭眼 · 进入圆桌对局
-                </Button>
-              </>
-            )}
-          </View>
-        </View>
-      ) : (
-        /* ==================== 阶段 2～终局：上下 3:1 分屏环绕圆桌对局 ==================== */
-        <View className="flex-1 min-h-0 flex flex-col">
-          {/* -------------------- 上方 ~3/4：四周环绕玩家头像 + 中央发言/行为舞台 -------------------- */}
-          <View className="basis-3/4 min-h-0 px-2 pt-1.5 pb-1 flex flex-col justify-between overflow-hidden">
-            {/* 顶边 2 席 + 圆桌阵位铭牌 */}
-            <View className="shrink-0 flex items-center justify-between px-5">
-              {renderPerimeterAvatar(perimeterSeats.topLeft)}
-              <View className="px-2.5 py-1 rounded-full border border-amber-500/20 bg-slate-900/75 text-center">
-                <Text
-                  style={SERIF_TITLE_STYLE}
-                  className="block text-xs font-semibold text-amber-200/90"
-                >
-                  {isNightPhase ? '☾ 暗夜闭眼回合' : '✦ 顺时针圆桌席'}
-                </Text>
-                <Text className="block text-xs text-slate-400">
-                  点头像选目标/查档案
-                </Text>
-              </View>
-              {renderPerimeterAvatar(perimeterSeats.topRight)}
-            </View>
-
-            {/* 中段：左侧 2 席 | 中央核心发言与行为舞台 | 右侧 2 席 */}
-            <View className="flex-1 min-h-0 my-1 flex items-stretch gap-1.5">
-              {/* 左边缘 2 席（由上至下逆序，构成顺时针左弧） */}
-              <View className="w-14 shrink-0 flex flex-col justify-around items-center">
-                {renderPerimeterAvatar(perimeterSeats.leftUpper)}
-                {renderPerimeterAvatar(perimeterSeats.leftLower)}
-              </View>
-
-              {/* 中央核心舞台：所有发言、技能指引、公投票型与胜负结算均聚焦于此 */}
-              <View className="flex-1 min-w-0 min-h-0 rounded-2xl border border-amber-500/30 bg-slate-900/85 p-2.5 flex flex-col justify-between overflow-hidden shadow-lg">
-                {/* 舞台顶栏：当前阶段徽标 + 历史记录抽屉入口 */}
-                <View className="shrink-0 flex items-center justify-between gap-1 border-b border-amber-500/15 pb-1.5 mb-1.5">
-                  <Text
-                    style={SERIF_TITLE_STYLE}
-                    className="block text-xs font-bold text-amber-200 truncate"
-                  >
-                    {match.phase === 'night_wolf'
-                      ? `☾ 第${match.round}夜 · 狼人狩猎`
-                      : match.phase === 'night_seer'
-                        ? `☾ 第${match.round}夜 · 水晶球查验`
-                        : match.phase === 'night_witch'
-                          ? `☾ 第${match.round}夜 · 炼金双药`
-                          : match.phase === 'hunter_shoot'
-                            ? '✦ 猎人出局反击'
-                            : match.phase === 'day_speech'
-                              ? `☀ 顺位发言 ${Math.min(match.speechCursor + 1, match.speechQueue.length)}/${match.speechQueue.length}`
-                              : match.phase === 'day_vote'
-                                ? `✦ 第${match.round}天 · 放逐公投`
-                                : match.phase === 'day_pk_speech'
-                                  ? '✦ 平票 PK 台辩词'
-                                  : match.phase === 'day_pk_vote'
-                                    ? '✦ 二次 PK 决胜投票'
-                                    : match.phase === 'exile_result'
-                                      ? '✦ 公投票型揭晓'
-                                      : '✦ 终局胜负揭晓'}
-                  </Text>
-                  <View
-                    className="px-1.5 py-0.5 rounded bg-slate-950/90 border border-amber-500/25 shrink-0"
-                    onClick={() => setShowLogModal(true)}
-                  >
-                    <Text className="block text-xs text-amber-200/90">
-                      {`记录(${match.publicLogs.length})`}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* 舞台中心动态内容 */}
-                <View className="flex-1 min-h-0 flex flex-col justify-between overflow-hidden">
-                  {/* 1. 夜晚狼人舞台 */}
-                  {match.phase === 'night_wolf' ? (
-                    <View className="flex-1 flex flex-col items-center justify-center text-center px-1">
-                      <Image
-                        src={WEREWOLF_ASSETS.roles.werewolf}
-                        mode="aspectFill"
-                        className="w-14 h-20 rounded-lg border border-rose-400/60 mb-2 shrink-0"
-                      />
-                      <Text
-                        style={SERIF_TITLE_STYLE}
-                        className="block text-sm font-bold text-rose-200 mb-1"
-                      >
-                        狼人请睁眼 · 锁定刀口
-                      </Text>
-                      <Text className="block text-xs leading-4 text-slate-300 mb-2">
-                        {wolfTeammates.length > 0
-                          ? `同伴：${wolfTeammates
-                              .map((w) => `${w.seat}号${w.alive ? '' : '(出)'}`)
-                              .join('、')}（首夜可自刀博银水）`
-                          : '你是场上唯一孤狼，请谨慎择刀'}
-                      </Text>
-                      <View className="w-full rounded-lg bg-slate-950/90 border border-rose-400/30 px-2 py-1.5">
-                        <Text className="block text-xs font-semibold text-rose-200">
-                          {selectedTarget !== null
-                            ? `◎ 已锁定袭击【${selectedTarget}号】，点下方确认`
-                            : '请点击四周存活玩家头像或下方号码选目标'}
-                        </Text>
-                      </View>
-                    </View>
-                  ) : null}
-
-                  {/* 2. 夜晚预言家舞台 */}
-                  {match.phase === 'night_seer' ? (
-                    <View className="flex-1 flex flex-col items-center justify-center text-center px-1">
-                      <Image
-                        src={WEREWOLF_ASSETS.roles.seer}
-                        mode="aspectFill"
-                        className="w-14 h-20 rounded-lg border border-amber-400/60 mb-2 shrink-0"
-                      />
-                      <Text
-                        style={SERIF_TITLE_STYLE}
-                        className="block text-sm font-bold text-amber-200 mb-1"
-                      >
-                        预言家请睁眼 · 查验真伪
-                      </Text>
-                      <Text className="block text-xs leading-4 text-slate-300 mb-2">
-                        {match.realSeerChecks.length > 0
-                          ? `已验：${match.realSeerChecks
-                              .map((c) => `${c.targetSeat}号=${c.isWolf ? '查杀' : '金水'}`)
-                              .join(' · ')}`
-                          : '查验任意席位建立首条铁逻辑线索'}
-                      </Text>
-                      <View className="w-full rounded-lg bg-slate-950/90 border border-amber-400/30 px-2 py-1.5">
-                        <Text className="block text-xs font-semibold text-amber-200">
-                          {selectedTarget !== null
-                            ? `◎ 已锁定查验【${selectedTarget}号】，点下方确认`
-                            : '请点击四周任意未知头像或下方号码查验'}
-                        </Text>
-                      </View>
-                    </View>
-                  ) : null}
-
-                  {/* 3. 夜晚女巫舞台 */}
-                  {match.phase === 'night_witch' ? (
-                    <View className="flex-1 flex flex-col items-center justify-center text-center px-1">
-                      <Image
-                        src={WEREWOLF_ASSETS.roles.witch}
-                        mode="aspectFill"
-                        className="w-14 h-20 rounded-lg border border-emerald-400/60 mb-2 shrink-0"
-                      />
-                      <Text
-                        style={SERIF_TITLE_STYLE}
-                        className="block text-sm font-bold text-emerald-200 mb-1"
-                      >
-                        女巫请睁眼 · 双药抉择
-                      </Text>
-                      <View className="w-full rounded-lg bg-slate-950/90 border border-emerald-400/30 px-2 py-1.5 mb-1.5">
-                        <Text className="block text-xs leading-4 text-emerald-200">
-                          {match.witchAntidoteLeft && match.tonightWolfTarget !== null
-                            ? `今夜狼刀：【${match.tonightWolfTarget}号】遭袭${
-                                isWitchSelfSaveBlocked ? '（次夜禁自救）' : ''
-                              }`
-                            : '解药已用尽（无法获知今夜刀口）'}
-                        </Text>
-                      </View>
-                      <Text className="block text-xs leading-4 text-slate-300">
-                        {selectedTarget !== null
-                          ? `◎ 已选毒药目标【${selectedTarget}号】，点下方施毒`
-                          : `解药:${match.witchAntidoteLeft ? '可用' : '空'} · 毒药:${
-                              match.witchPoisonLeft ? '点四周头像施毒' : '空'
-                            }`}
-                      </Text>
-                    </View>
-                  ) : null}
-
-                  {/* 4. 猎人反击舞台 */}
-                  {match.phase === 'hunter_shoot' ? (
-                    <View className="flex-1 flex flex-col items-center justify-center text-center px-1">
-                      <Image
-                        src={WEREWOLF_ASSETS.roles.hunter}
-                        mode="aspectFill"
-                        className="w-14 h-20 rounded-lg border border-amber-400/70 mb-2 shrink-0"
-                      />
-                      <Text
-                        style={SERIF_TITLE_STYLE}
-                        className="block text-sm font-bold text-amber-200 mb-1"
-                      >
-                        猎人亮牌反击 · 猎弩锁定
-                      </Text>
-                      <Text className="block text-xs leading-4 text-slate-300 mb-2">
-                        你已出局且非毒杀，可点击四周存活头像发动猎弩带走一人，或压弩放弃。
-                      </Text>
-                      <View className="w-full rounded-lg bg-slate-950/90 border border-amber-400/35 px-2 py-1.5">
-                        <Text className="block text-xs font-semibold text-amber-200">
-                          {selectedTarget !== null
-                            ? `◎ 已瞄准【${selectedTarget}号】，点下方开弩`
-                            : '请点击四周存活玩家头像选定带走目标'}
-                        </Text>
-                      </View>
-                    </View>
-                  ) : null}
-
-                  {/* 5. 白天顺位发言 & 平票 PK 辩词舞台 */}
-                  {match.phase === 'day_speech' || match.phase === 'day_pk_speech' ? (
-                    <View className="flex-1 min-h-0 flex flex-col justify-between gap-1.5">
-                      {/* 顶部破晓死讯条 */}
-                      <View className="shrink-0 rounded-lg bg-amber-500/10 border border-amber-400/25 px-2 py-1">
-                        <Text className="block text-xs leading-4 text-amber-200 line-clamp-2">
-                          {match.phase === 'day_pk_speech'
-                            ? `平票PK台：${match.pkCandidates.map((c) => `${c}号`).join(' vs ')} 轮流拉票`
-                            : match.dawnAnnouncement}
-                        </Text>
-                      </View>
-
-                      {/* 中央主聚光发言气泡 */}
-                      <View className="flex-1 min-h-0 rounded-xl bg-slate-950/90 border border-amber-500/25 p-2 flex flex-col justify-between">
-                        {isHumanSpeaking || isHumanPkSpeaking ? (
-                          <>
-                            <View className="shrink-0 flex items-center justify-between mb-1">
-                              <Text className="text-xs font-bold text-amber-300">
-                                {`轮到你（${match.humanSeat}号·${humanRoleSpec.name}）发言`}
-                              </Text>
-                              <Badge className="bg-amber-500/20 text-amber-200 border border-amber-400/40">
-                                实时拟稿
-                              </Badge>
-                            </View>
-                            <ScrollView scrollY className="flex-1 min-h-0">
-                              <Text className="block text-xs leading-5 text-amber-100">
-                                {isHumanPkSpeaking
-                                  ? `「${PK_DEFENSE_OPTIONS[pkOptionIdx]?.line ?? ''}」`
-                                  : `「${speechPreviewText}」`}
-                              </Text>
-                              {latestRoundSpeech !== null ? (
-                                <View className="mt-2 pt-1.5 border-t border-slate-800">
-                                  <Text className="block text-xs text-slate-400">
-                                    {`上麦 ${latestRoundSpeech.seat}号：${latestRoundSpeech.content}`}
-                                  </Text>
-                                </View>
-                              ) : null}
-                            </ScrollView>
-                          </>
-                        ) : latestRoundSpeech !== null ? (
-                          <>
-                            <View className="shrink-0 flex items-center justify-between gap-1 mb-1">
-                              <Text className="text-xs font-bold text-amber-300 truncate">
-                                {`${latestRoundSpeech.seat}号${
-                                  latestRoundSpeech.seat === match.humanSeat ? '(你)' : ''
-                                } 发言`}
-                              </Text>
-                              {latestRoundSpeech.claimTag !== undefined &&
-                              latestRoundSpeech.claimTag.length > 0 ? (
-                                <Text className="text-xs px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200 shrink-0">
-                                  {latestRoundSpeech.claimTag}
-                                </Text>
-                              ) : null}
-                            </View>
-                            <ScrollView scrollY className="flex-1 min-h-0">
-                              <Text className="block text-xs leading-5 text-slate-100">
-                                {latestRoundSpeech.content}
-                              </Text>
-                            </ScrollView>
-                          </>
-                        ) : (
-                          <View className="flex-1 flex flex-col items-center justify-center text-center px-2">
-                            <Text
-                              style={SERIF_TITLE_STYLE}
-                              className="block text-sm font-bold text-amber-200 mb-1"
-                            >
-                              白昼圆桌议事开启
-                            </Text>
-                            <Text className="block text-xs leading-5 text-slate-300">
-                              {currentSpeakerSeat !== null
-                                ? `本轮由【${currentSpeakerSeat}号】率先发言，点击下方按钮逐步听麦或快进至你发言。`
-                                : '发言即将进入放逐公投'}
+                <View className="flex flex-col py-1">
+                  {chatFeedEntries.map((entry) => {
+                    if (entry.isSystem) {
+                      return (
+                        <View
+                          key={entry.id}
+                          className="ww-bubble-enter my-1.5 flex justify-center"
+                        >
+                          <View className="px-2.5 py-1 rounded-full bg-slate-900/85 border border-amber-500/20">
+                            <Text className="block text-xs leading-4 text-amber-200/85 text-center">
+                              {entry.content}
                             </Text>
                           </View>
-                        )}
-
-                        <View className="shrink-0 pt-1 mt-1 border-t border-slate-800/90 flex items-center justify-between">
-                          <Text className="text-xs text-slate-400">
-                            {currentSpeakerSeat !== null
-                              ? `当前麦序：${currentSpeakerSeat}号${
-                                  currentSpeakerSeat === match.humanSeat ? '(你)' : ''
-                                }`
-                              : '全员发言完毕'}
-                          </Text>
-                          <Text className="text-xs text-amber-300/80">
-                            四周金框为麦序席
-                          </Text>
                         </View>
-                      </View>
-                    </View>
-                  ) : null}
+                      )
+                    }
 
-                  {/* 6. 白天公投 & 二次 PK 投票舞台 */}
-                  {match.phase === 'day_vote' || match.phase === 'day_pk_vote' ? (
-                    <View className="flex-1 flex flex-col justify-between gap-2 py-0.5">
-                      <View className="rounded-xl bg-slate-950/90 border border-amber-500/20 p-2">
-                        <Text className="block text-xs font-semibold text-amber-200 mb-1">
-                          场上公开跳神线索：
-                        </Text>
-                        <Text className="block text-xs leading-4 text-slate-300">
-                          {claimedSummaryText}
-                        </Text>
-                      </View>
-
-                      <View className="flex-1 rounded-xl bg-slate-950/90 border border-amber-400/35 p-2.5 flex flex-col items-center justify-center text-center">
-                        <Text
-                          style={SERIF_TITLE_STYLE}
-                          className="block text-sm font-bold text-amber-100 mb-1"
+                    const isMine = entry.seat === match.humanSeat
+                    if (isMine) {
+                      return (
+                        <View
+                          key={entry.id}
+                          className="ww-bubble-enter my-1.5 flex flex-col items-end pl-3"
                         >
-                          {match.phase === 'day_pk_vote'
-                            ? `PK决胜投票（${match.pkCandidates.map((n) => `${n}号`).join(' vs ')}）`
-                            : `第 ${match.round} 天圆桌放逐公投`}
-                        </Text>
-                        <Text className="block text-xs leading-4 text-slate-300">
-                          {!humanPlayer.alive
-                            ? '你已出局旁观，点击下方按钮揭晓全场票型'
-                            : match.phase === 'day_pk_vote' && !isPkVoter
-                              ? '你位于PK台上本轮免投，点击下方揭晓台下决胜票型'
-                              : selectedTarget === -1
-                                ? '◎ 已选择【弃票】，点击下方开票'
-                                : selectedTarget !== null
-                                  ? `◎ 已锁定放逐【${selectedTarget}号】，点击下方确认投票`
-                                  : '请直接点击四周玩家头像或下方席位号投票'}
-                        </Text>
-                      </View>
-                    </View>
-                  ) : null}
+                          <View className="flex items-center gap-1 mb-0.5 pr-0.5">
+                            {entry.claimTag !== undefined &&
+                            entry.claimTag.length > 0 ? (
+                              <Text className="text-xs px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200">
+                                {entry.claimTag}
+                              </Text>
+                            ) : null}
+                            <Text className="text-xs font-bold text-amber-300">
+                              {`${entry.seat}号·你`}
+                            </Text>
+                          </View>
+                          <View className="rounded-2xl rounded-tr-sm bg-amber-500/20 border border-amber-400/45 px-2.5 py-2 shadow-sm">
+                            <Text className="block text-xs leading-5 text-amber-50">
+                              {entry.content}
+                            </Text>
+                          </View>
+                        </View>
+                      )
+                    }
 
-                  {/* 7. 票型公示与遗言舞台 */}
-                  {match.phase === 'exile_result' && match.latestVoteRecord !== null ? (
-                    <View className="flex-1 min-h-0 flex flex-col justify-between gap-1.5">
-                      <View className="shrink-0 rounded-lg bg-rose-500/15 border border-rose-400/40 px-2 py-1.5 text-center">
-                        <Text
-                          style={SERIF_TITLE_STYLE}
-                          className="block text-xs font-bold text-amber-100"
-                        >
-                          {match.latestVoteRecord.exiledSeat !== null
-                            ? `✦ ${match.latestVoteRecord.exiledSeat}号 被公投放逐出局 ✦`
-                            : '✦ 平票平安日 · 本轮无人放逐 ✦'}
-                        </Text>
-                      </View>
-
-                      <ScrollView scrollY className="flex-1 min-h-0 rounded-xl bg-slate-950/90 border border-slate-800 p-2">
-                        <View className="flex flex-col gap-1.5">
-                          {voteGroups.map(([target, voters]) => (
-                            <View
-                              key={target === null ? 'abstain' : String(target)}
-                              className="flex items-start justify-between gap-1.5 text-xs border-b border-slate-800/70 pb-1"
-                            >
-                              <Text className="text-xs font-bold text-amber-300 shrink-0">
-                                {target !== null
-                                  ? `投 ${target}号(${voters.length}票)`
-                                  : `弃票(${voters.length})`}
-                              </Text>
-                              <Text className="text-xs text-slate-300 text-right">
-                                {voters.map((v) => `${v}号`).join('、')}
-                              </Text>
-                            </View>
-                          ))}
-                          {latestRoundLastWords !== null ? (
-                            <View className="pt-1">
-                              <Text className="block text-xs font-semibold text-rose-300 mb-0.5">
-                                {`${latestRoundLastWords.seat}号放逐遗言：`}
-                              </Text>
-                              <Text className="block text-xs leading-4 text-slate-200">
-                                {latestRoundLastWords.content}
-                              </Text>
-                            </View>
+                    return (
+                      <View
+                        key={entry.id}
+                        className="ww-bubble-enter my-1.5 flex flex-col items-start pr-3"
+                      >
+                        <View className="flex items-center gap-1 mb-0.5 pl-0.5">
+                          <Text className="text-xs font-bold text-amber-200">
+                            {`${entry.seat}号`}
+                          </Text>
+                          {entry.claimTag !== undefined &&
+                          entry.claimTag.length > 0 ? (
+                            <Text className="text-xs px-1.5 py-0.5 rounded bg-indigo-500/25 text-indigo-200">
+                              {entry.claimTag}
+                            </Text>
                           ) : null}
                         </View>
-                      </ScrollView>
+                        <View className="rounded-2xl rounded-tl-sm bg-slate-800/90 border border-slate-700/80 px-2.5 py-2 shadow-sm">
+                          <Text className="block text-xs leading-5 text-slate-100">
+                            {entry.content}
+                          </Text>
+                        </View>
+                      </View>
+                    )
+                  })}
+
+                  {/* AI 正在发言动态三点波浪气泡 */}
+                  {isAiSpeakingNow && currentSpeakerSeat !== null ? (
+                    <View
+                      key={`typing-${currentSpeakerSeat}-${match.speechCursor}`}
+                      className="ww-bubble-enter my-1.5 flex flex-col items-start pr-4"
+                    >
+                      <Text className="block text-xs font-semibold text-amber-300/90 mb-0.5 pl-0.5">
+                        {`${currentSpeakerSeat}号 正在发言`}
+                      </Text>
+                      <View className="rounded-2xl rounded-tl-sm bg-slate-800/80 border border-amber-400/30 px-3 py-2 flex items-center gap-1.5">
+                        <View className="w-1.5 h-1.5 rounded-full bg-amber-300 ww-dot-1" />
+                        <View className="w-1.5 h-1.5 rounded-full bg-amber-300 ww-dot-2" />
+                        <View className="w-1.5 h-1.5 rounded-full bg-amber-300 ww-dot-3" />
+                      </View>
                     </View>
                   ) : null}
 
-                  {/* 8. 终局胜负揭晓舞台（四周9席同步翻开真实底牌） */}
-                  {match.phase === 'game_over' ? (
-                    <View className="flex-1 flex flex-col items-center justify-between py-1 text-center">
-                      <View
-                        className={`w-full rounded-xl p-2.5 border ${
-                          humanCampWon
-                            ? 'bg-emerald-500/15 border-emerald-400/50'
-                            : 'bg-rose-500/15 border-rose-400/50'
-                        }`}
-                      >
-                        <View className="flex items-center justify-center gap-1 mb-1">
-                          <Sparkles
-                            size={15}
-                            color={humanCampWon ? '#6EE7B7' : '#FDA4AF'}
-                            strokeWidth={2}
-                          />
-                          <Text
-                            style={SERIF_TITLE_STYLE}
-                            className="text-sm font-bold text-amber-100"
-                          >
-                            {humanCampWon
-                              ? `推理胜利 · ${humanRoleSpec.badgeText}获胜`
-                              : `对局落败 · 你是${match.humanSeat}号${humanRoleSpec.name}`}
-                          </Text>
-                        </View>
-                        <Text className="block text-xs leading-4 text-slate-200">
-                          {match.winReason}
+                  {/* 轮到我方发言时的右侧实时拟稿气泡 */}
+                  {isHumanSpeaking || isHumanPkSpeaking ? (
+                    <View
+                      key="human-draft-bubble"
+                      className="ww-bubble-enter my-1.5 flex flex-col items-end pl-3"
+                    >
+                      <Text className="block text-xs font-semibold text-amber-300 mb-0.5 pr-0.5">
+                        {`轮到你发言（拟稿预览）`}
+                      </Text>
+                      <View className="rounded-2xl rounded-tr-sm bg-amber-500/15 border border-dashed border-amber-400/65 px-2.5 py-2">
+                        <Text className="block text-xs leading-5 text-amber-100">
+                          {isHumanPkSpeaking
+                            ? PK_DEFENSE_OPTIONS[pkOptionIdx]?.line ?? ''
+                            : speechPreviewText}
                         </Text>
                       </View>
+                    </View>
+                  ) : null}
 
-                      <Text className="block text-xs text-amber-200/90 px-1">
-                        四周 9 个席位头像已全部翻开真实塔罗身份牌，点击任意头像可回看其发言。
+                  {/* 终局结算气泡卡 */}
+                  {match.phase === 'game_over' ? (
+                    <View
+                      key="gameover-bubble"
+                      className="ww-bubble-enter my-2 rounded-2xl border border-amber-400/50 bg-slate-900/95 p-3 text-center"
+                    >
+                      <View className="flex items-center justify-center gap-1 mb-1">
+                        <Sparkles
+                          size={14}
+                          color={humanCampWon ? '#6EE7B7' : '#FDA4AF'}
+                          strokeWidth={2}
+                        />
+                        <Text
+                          style={SERIF_TITLE_STYLE}
+                          className="text-sm font-bold text-amber-100"
+                        >
+                          {humanCampWon
+                            ? `对局胜利 · ${humanRoleSpec.badgeText}获胜`
+                            : `对局结束 · 你是${match.humanSeat}号${humanRoleSpec.name}`}
+                        </Text>
+                      </View>
+                      <Text className="block text-xs leading-4 text-slate-300 mb-2">
+                        {match.winReason}
                       </Text>
-
                       <Button
                         variant="outline"
-                        size="sm"
-                        className="w-full border-amber-400/50 bg-slate-950 text-amber-200"
+                        size="xs"
+                        className="border-amber-400/50 bg-slate-950 text-amber-200"
                         onClick={() => setShowTruthModal(true)}
                       >
-                        查看上帝视角完整暗夜时间线
+                        查看全盘复盘时间线
                       </Button>
                     </View>
                   ) : null}
-                </View>
-              </View>
 
-              {/* 右边缘 2 席（由上至下构成顺时针右弧） */}
-              <View className="w-14 shrink-0 flex flex-col justify-around items-center">
-                {renderPerimeterAvatar(perimeterSeats.rightUpper)}
-                {renderPerimeterAvatar(perimeterSeats.rightLower)}
-              </View>
+                  <View id={chatScrollAnchorId} className="h-2" />
+                </View>
+              </ScrollView>
+
+              {/* 暗夜 / 公投 / 猎人阶段的单行悬浮提示胶囊（保持聊天气泡区清爽无框） */}
+              {isNightPhase ||
+              match.phase === 'hunter_shoot' ||
+              match.phase === 'day_vote' ||
+              match.phase === 'day_pk_vote' ? (
+                <View className="shrink-0 mx-1 mt-1 rounded-full bg-slate-900/90 border border-amber-400/30 px-2.5 py-1 text-center">
+                  <Text className="block text-xs text-amber-200 truncate text-center">
+                    {match.phase === 'night_wolf'
+                      ? selectedTarget !== null
+                        ? `☾ 已锁定袭击 ${selectedTarget}号`
+                        : `☾ 狼人睁眼：点选头像或下方号码袭击`
+                      : match.phase === 'night_seer'
+                        ? selectedTarget !== null
+                          ? `☾ 准备查验 ${selectedTarget}号`
+                          : `☾ 预言家睁眼：点选头像查验身份`
+                        : match.phase === 'night_witch'
+                          ? match.witchAntidoteLeft &&
+                            match.tonightWolfTarget !== null
+                            ? `☾ 今夜 ${match.tonightWolfTarget}号 遭袭 · 请抉择双药`
+                            : `☾ 女巫睁眼 · 抉择毒药或闭眼`
+                          : match.phase === 'hunter_shoot'
+                            ? `✦ 猎人反击：点选头像带走一人`
+                            : selectedTarget === -1
+                              ? '⚖ 已选择弃票'
+                              : selectedTarget !== null
+                                ? `⚖ 已选投票放逐 ${selectedTarget}号`
+                                : '⚖ 请点击四周头像或下方数字投票'}
+                  </Text>
+                </View>
+              ) : null}
             </View>
 
-            {/* 底边 3 席：左邻席 | 玩家本人固定正下方6点钟位 | 右邻席 */}
-            <View className="shrink-0 flex items-end justify-around px-3">
-              {renderPerimeterAvatar(perimeterSeats.bottomLeft)}
-              {renderPerimeterAvatar(perimeterSeats.bottomCenter)}
-              {renderPerimeterAvatar(perimeterSeats.bottomRight)}
+            <View className="w-14 shrink-0 flex flex-col justify-around items-center">
+              {renderPerimeterAvatar(perimeterSeats.rightUpper)}
+              {renderPerimeterAvatar(perimeterSeats.rightLower)}
             </View>
           </View>
 
-          {/* -------------------- 下方 ~1/4：我方发言与技能/公投专属操作舱 -------------------- */}
-          <View className="basis-1/4 min-h-0 shrink-0 border-t border-amber-400/30 bg-slate-900/95 px-3 py-2 flex flex-col justify-between overflow-hidden">
-            {/* A. 白天听取 AI 顺位发言操作舱 */}
-            {match.phase === 'day_speech' && !isHumanSpeaking ? (
-              <View className="flex-1 flex flex-col justify-between">
-                <View className="flex items-center justify-between">
-                  <Text className="text-xs text-amber-200 font-semibold">
-                    {`我方席位：${match.humanSeat}号 · ${humanRoleSpec.name}${
-                      humanPlayer.alive ? '' : '（已出局旁观）'
-                    }`}
-                  </Text>
-                  <Text className="text-xs text-slate-400">
-                    {currentSpeakerSeat !== null
-                      ? `待听取 ${currentSpeakerSeat}号`
-                      : '准备投票'}
-                  </Text>
-                </View>
+          {/* 底边 3 席：左邻席 | 玩家本人固定正下方6点钟位 | 右邻席 */}
+          <View className="shrink-0 flex items-end justify-around px-3">
+            {renderPerimeterAvatar(perimeterSeats.bottomLeft)}
+            {renderPerimeterAvatar(perimeterSeats.bottomCenter)}
+            {renderPerimeterAvatar(perimeterSeats.bottomRight)}
+          </View>
+        </View>
 
-                <Text className="block text-xs text-slate-400 truncate">
-                  提示：点击上方四周任意头像可随时调阅该席位历史发言记录
+        {/* -------------------- 下方 ~1/4：极简我方发言与操作按钮舱 -------------------- */}
+        <View className="basis-1/4 min-h-0 shrink-0 border-t border-amber-500/20 bg-slate-900/95 px-3 py-2 flex flex-col justify-center overflow-hidden">
+          {match.phase === 'deal' ? (
+            <Text className="block text-xs text-slate-400 text-center">
+              确认上方身份提示后即可开始对局
+            </Text>
+          ) : null}
+
+          {/* A. 白天 AI 自动发言流控制条 */}
+          {match.phase === 'day_speech' && !isHumanSpeaking ? (
+            <View className="flex flex-col gap-2">
+              <View className="flex items-center justify-between px-0.5">
+                <Text className="text-xs text-slate-300">
+                  {currentSpeakerSeat !== null
+                    ? `麦序进行中（${Math.min(
+                        match.speechCursor + 1,
+                        match.speechQueue.length,
+                      )}/${match.speechQueue.length}）`
+                    : '发言完毕'}
                 </Text>
-
-                <View className="flex gap-2.5">
-                  <Button
-                    size="lg"
-                    style={GOLD_BTN_STYLE}
-                    className="flex-1 border border-amber-200/50 font-bold"
-                    onClick={() => setMatch((m) => stepDaySpeech(m))}
-                  >
-                    {currentSpeakerSeat !== null
-                      ? `听取 ${currentSpeakerSeat}号 发言`
-                      : '进入放逐公投'}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="lg"
-                    className="border-amber-400/40 bg-slate-950 text-amber-200 px-3"
-                    onClick={() => setMatch((m) => fastForwardSpeeches(m))}
-                  >
-                    <FastForward size={14} color="#FDE68A" strokeWidth={2} />
-                    <Text className="ml-1 text-xs text-amber-200">快进</Text>
-                  </Button>
-                </View>
+                <Text className="text-xs text-slate-400">
+                  点头像可看个人记录
+                </Text>
               </View>
-            ) : null}
 
-            {/* B. 轮到我方白天发言：三段紧凑标签式战术操作舱（全量可见无横向截断） */}
-            {isHumanSpeaking ? (
-              <View className="flex-1 min-h-0 flex flex-col justify-between gap-1">
-                {/* 顶部三段维度切换胶囊 */}
-                <View className="shrink-0 grid grid-cols-3 gap-1.5">
-                  <View
-                    onClick={() => setSpeechStep('claim')}
-                    className={`rounded-md px-1.5 py-1 text-center border ${
-                      speechStep === 'claim'
-                        ? 'bg-amber-400/20 border-amber-300 text-amber-100'
-                        : 'bg-slate-950 border-slate-800 text-slate-400'
-                    }`}
-                  >
-                    <Text className="block text-xs font-semibold truncate text-center">
-                      {`①身份:${
-                        speechDraft.claim === 'none'
-                          ? '表水'
-                          : CLAIM_LABELS[speechDraft.claim]
-                      }`}
-                    </Text>
-                  </View>
-
-                  <View
-                    onClick={() => setSpeechStep('relation')}
-                    className={`rounded-md px-1.5 py-1 text-center border ${
-                      speechStep === 'relation'
-                        ? 'bg-amber-400/20 border-amber-300 text-amber-100'
-                        : 'bg-slate-950 border-slate-800 text-slate-400'
-                    }`}
-                  >
-                    <Text className="block text-xs font-semibold truncate text-center">
-                      {speechDraft.claim === 'seer'
-                        ? `②查验:${
-                            speechDraft.checkTarget !== null
-                              ? `${speechDraft.checkTarget}${speechDraft.checkIsWolf ? '杀' : '金'}`
-                              : '未选'
-                          }`
-                        : `②站边:${
-                            speechDraft.supportSeat !== null
-                              ? `${speechDraft.supportSeat}号`
-                              : '独立'
-                          }`}
-                    </Text>
-                  </View>
-
-                  <View
-                    onClick={() => setSpeechStep('accuse')}
-                    className={`rounded-md px-1.5 py-1 text-center border ${
-                      speechStep === 'accuse'
-                        ? 'bg-amber-400/20 border-amber-300 text-amber-100'
-                        : 'bg-slate-950 border-slate-800 text-slate-400'
-                    }`}
-                  >
-                    <Text className="block text-xs font-semibold truncate text-center">
-                      {`③归票:${
-                        speechDraft.accuseSeat !== null
-                          ? `${speechDraft.accuseSeat}号`
-                          : '不归'
-                      }`}
-                    </Text>
-                  </View>
-                </View>
-
-                {/* 中段：紧凑5列宫格选项（无横向截断，同时支持点上方四周头像选号） */}
-                {speechStep === 'claim' ? (
-                  <View className="grid grid-cols-5 gap-1">
-                    {(
-                      [
-                        ['none', '表水'],
-                        ['villager', '认平民'],
-                        ['seer', '跳预言'],
-                        ['witch', '跳女巫'],
-                        ['hunter', '跳猎人'],
-                      ] as Array<[PublicClaim, string]>
-                    ).map(([val, label]) => (
-                      <View
-                        key={val}
-                        onClick={() =>
-                          setSpeechDraft((d) => ({ ...d, claim: val }))
-                        }
-                        className={`rounded-md py-1.5 text-center border ${
-                          speechDraft.claim === val
-                            ? 'bg-amber-400 border-amber-300 text-slate-950 font-bold'
-                            : 'bg-slate-950 border-slate-700 text-slate-200'
-                        }`}
-                      >
-                        <Text
-                          className={`block text-xs leading-none text-center ${
-                            speechDraft.claim === val
-                              ? 'text-slate-950 font-bold'
-                              : 'text-slate-200'
-                          }`}
-                        >
-                          {label}
-                        </Text>
-                      </View>
-                    ))}
-                  </View>
-                ) : null}
-
-                {speechStep === 'relation' && speechDraft.claim === 'seer' ? (
-                  <View className="grid grid-cols-5 gap-1">
-                    <View
-                      onClick={() =>
-                        setSpeechDraft((d) => ({ ...d, checkIsWolf: false }))
-                      }
-                      className={`rounded-md py-1 text-center border ${
-                        !speechDraft.checkIsWolf
-                          ? 'bg-emerald-500 border-emerald-300 font-bold'
-                          : 'bg-slate-950 border-slate-700'
-                      }`}
-                    >
-                      <Text
-                        className={`block text-xs leading-none text-center ${
-                          !speechDraft.checkIsWolf
-                            ? 'text-slate-950 font-bold'
-                            : 'text-slate-300'
-                        }`}
-                      >
-                        金水
-                      </Text>
-                    </View>
-                    <View
-                      onClick={() =>
-                        setSpeechDraft((d) => ({ ...d, checkIsWolf: true }))
-                      }
-                      className={`rounded-md py-1 text-center border ${
-                        speechDraft.checkIsWolf
-                          ? 'bg-rose-600 border-rose-400 font-bold'
-                          : 'bg-slate-950 border-slate-700'
-                      }`}
-                    >
-                      <Text
-                        className={`block text-xs leading-none text-center ${
-                          speechDraft.checkIsWolf
-                            ? 'text-white font-bold'
-                            : 'text-slate-300'
-                        }`}
-                      >
-                        查杀
-                      </Text>
-                    </View>
-                    {match.seats
-                      .filter((s) => s.seat !== match.humanSeat)
-                      .map((s) => (
-                        <View
-                          key={s.seat}
-                          onClick={() =>
-                            setSpeechDraft((d) => ({
-                              ...d,
-                              checkTarget: s.seat,
-                            }))
-                          }
-                          className={`rounded-md py-1 text-center border ${
-                            speechDraft.checkTarget === s.seat
-                              ? 'bg-amber-400 border-amber-200 font-bold'
-                              : 'bg-slate-950 border-slate-700'
-                          }`}
-                        >
-                          <Text
-                            className={`block text-xs leading-none text-center ${
-                              speechDraft.checkTarget === s.seat
-                                ? 'text-slate-950 font-bold'
-                                : 'text-slate-200'
-                            }`}
-                          >
-                            {`${s.seat}号`}
-                          </Text>
-                        </View>
-                      ))}
-                  </View>
-                ) : null}
-
-                {speechStep === 'relation' && speechDraft.claim !== 'seer' ? (
-                  <View className="grid grid-cols-5 gap-1">
-                    <View
-                      onClick={() =>
-                        setSpeechDraft((d) => ({ ...d, supportSeat: null }))
-                      }
-                      className={`rounded-md py-1 text-center border ${
-                        speechDraft.supportSeat === null
-                          ? 'bg-slate-700 border-slate-500 font-semibold'
-                          : 'bg-slate-950 border-slate-800'
-                      }`}
-                    >
-                      <Text className="block text-xs leading-none text-center text-slate-200">
-                        独立
-                      </Text>
-                    </View>
-                    {alivePlayers
-                      .filter((s) => s.seat !== match.humanSeat)
-                      .map((s) => (
-                        <View
-                          key={s.seat}
-                          onClick={() =>
-                            setSpeechDraft((d) => ({
-                              ...d,
-                              supportSeat: s.seat,
-                            }))
-                          }
-                          className={`rounded-md py-1 text-center border ${
-                            speechDraft.supportSeat === s.seat
-                              ? 'bg-emerald-500 border-emerald-300 font-bold'
-                              : 'bg-slate-950 border-slate-700'
-                          }`}
-                        >
-                          <Text
-                            className={`block text-xs leading-none text-center ${
-                              speechDraft.supportSeat === s.seat
-                                ? 'text-slate-950 font-bold'
-                                : 'text-slate-200'
-                            }`}
-                          >
-                            {`保${s.seat}号`}
-                          </Text>
-                        </View>
-                      ))}
-                  </View>
-                ) : null}
-
-                {speechStep === 'accuse' ? (
-                  <View className="grid grid-cols-5 gap-1">
-                    <View
-                      onClick={() =>
-                        setSpeechDraft((d) => ({ ...d, accuseSeat: null }))
-                      }
-                      className={`rounded-md py-1 text-center border ${
-                        speechDraft.accuseSeat === null
-                          ? 'bg-slate-700 border-slate-500 font-semibold'
-                          : 'bg-slate-950 border-slate-800'
-                      }`}
-                    >
-                      <Text className="block text-xs leading-none text-center text-slate-200">
-                        不归票
-                      </Text>
-                    </View>
-                    {alivePlayers
-                      .filter((s) => s.seat !== match.humanSeat)
-                      .map((s) => (
-                        <View
-                          key={s.seat}
-                          onClick={() =>
-                            setSpeechDraft((d) => ({
-                              ...d,
-                              accuseSeat: s.seat,
-                            }))
-                          }
-                          className={`rounded-md py-1 text-center border ${
-                            speechDraft.accuseSeat === s.seat
-                              ? 'bg-rose-600 border-rose-400 font-bold'
-                              : 'bg-slate-950 border-slate-700'
-                          }`}
-                        >
-                          <Text
-                            className={`block text-xs leading-none text-center ${
-                              speechDraft.accuseSeat === s.seat
-                                ? 'text-white font-bold'
-                                : 'text-slate-200'
-                            }`}
-                          >
-                            {`归${s.seat}号`}
-                          </Text>
-                        </View>
-                      ))}
-                  </View>
-                ) : null}
-
-                {/* 底部一键发表发言 */}
+              <View className="flex gap-2">
                 <Button
-                  size="sm"
-                  style={GOLD_BTN_STYLE}
-                  className="w-full shrink-0 border border-amber-200/50 font-bold"
-                  onClick={() => setMatch((m) => submitHumanSpeech(m, speechDraft))}
+                  variant="outline"
+                  size="default"
+                  className="border-slate-700 bg-slate-950 text-slate-200 px-3"
+                  onClick={() => setAutoFlowPaused((p) => !p)}
                 >
-                  确认发表我方发言并过麦
+                  {autoFlowPaused ? (
+                    <Play size={14} color="#FDE68A" strokeWidth={2} />
+                  ) : (
+                    <Pause size={14} color="#CBD5E1" strokeWidth={2} />
+                  )}
+                </Button>
+                <Button
+                  size="default"
+                  style={GOLD_BTN_STYLE}
+                  className="flex-1 border border-amber-200/50 font-bold"
+                  onClick={() => setMatch((m) => stepDaySpeech(m))}
+                >
+                  {currentSpeakerSeat !== null
+                    ? `下一条（${currentSpeakerSeat}号）`
+                    : '进入投票'}
+                </Button>
+                <Button
+                  variant="outline"
+                  size="default"
+                  className="border-amber-400/40 bg-slate-950 text-amber-200 px-3"
+                  onClick={() => setMatch((m) => fastForwardSpeeches(m))}
+                >
+                  <FastForward size={14} color="#FDE68A" strokeWidth={2} />
+                  <Text className="ml-1 text-xs text-amber-200">快进</Text>
                 </Button>
               </View>
-            ) : null}
+            </View>
+          ) : null}
 
-            {/* C. 夜晚狼人袭击操作舱（5列全量可见宫格） */}
-            {match.phase === 'night_wolf' ? (
-              <View className="flex-1 flex flex-col justify-between gap-1.5">
-                <View className="grid grid-cols-5 gap-1">
-                  {alivePlayers.map((p) => (
+          {/* B. 轮到我方发言：极简三段标签 + 单行选项 + 发送气泡 */}
+          {isHumanSpeaking ? (
+            <View className="flex-1 min-h-0 flex flex-col justify-between gap-1">
+              <View className="grid grid-cols-3 gap-1.5">
+                <View
+                  onClick={() => setSpeechStep('claim')}
+                  className={`rounded-lg py-1 text-center border ${
+                    speechStep === 'claim'
+                      ? 'bg-amber-400/20 border-amber-300 text-amber-100'
+                      : 'bg-slate-950 border-slate-800 text-slate-400'
+                  }`}
+                >
+                  <Text className="block text-xs font-semibold truncate text-center">
+                    {`身份·${
+                      speechDraft.claim === 'none'
+                        ? '表水'
+                        : CLAIM_LABELS[speechDraft.claim]
+                    }`}
+                  </Text>
+                </View>
+
+                <View
+                  onClick={() => setSpeechStep('relation')}
+                  className={`rounded-lg py-1 text-center border ${
+                    speechStep === 'relation'
+                      ? 'bg-amber-400/20 border-amber-300 text-amber-100'
+                      : 'bg-slate-950 border-slate-800 text-slate-400'
+                  }`}
+                >
+                  <Text className="block text-xs font-semibold truncate text-center">
+                    {speechDraft.claim === 'seer'
+                      ? `查验·${
+                          speechDraft.checkTarget !== null
+                            ? `${speechDraft.checkTarget}${
+                                speechDraft.checkIsWolf ? '杀' : '金'
+                              }`
+                            : '选号'
+                        }`
+                      : `站边·${
+                          speechDraft.supportSeat !== null
+                            ? `${speechDraft.supportSeat}号`
+                            : '无'
+                        }`}
+                  </Text>
+                </View>
+
+                <View
+                  onClick={() => setSpeechStep('accuse')}
+                  className={`rounded-lg py-1 text-center border ${
+                    speechStep === 'accuse'
+                      ? 'bg-amber-400/20 border-amber-300 text-amber-100'
+                      : 'bg-slate-950 border-slate-800 text-slate-400'
+                  }`}
+                >
+                  <Text className="block text-xs font-semibold truncate text-center">
+                    {`归票·${
+                      speechDraft.accuseSeat !== null
+                        ? `${speechDraft.accuseSeat}号`
+                        : '无'
+                    }`}
+                  </Text>
+                </View>
+              </View>
+
+              {/* 单行极简选项条 */}
+              {speechStep === 'claim' ? (
+                <View className="flex items-center gap-1">
+                  {(
+                    [
+                      ['none', '表水'],
+                      ['villager', '平民'],
+                      ['seer', '预言家'],
+                      ['witch', '女巫'],
+                      ['hunter', '猎人'],
+                    ] as Array<[PublicClaim, string]>
+                  ).map(([val, label]) => (
                     <View
-                      key={p.seat}
-                      onClick={() => setSelectedTarget(p.seat)}
-                      className={`rounded-md py-1.5 text-center border ${
-                        selectedTarget === p.seat
-                          ? 'bg-rose-600 border-rose-300'
-                          : 'bg-slate-950 border-slate-700'
+                      key={val}
+                      onClick={() =>
+                        setSpeechDraft((d) => ({ ...d, claim: val }))
+                      }
+                      className={`flex-1 rounded-lg py-1.5 text-center border transition-transform active:scale-95 ${
+                        speechDraft.claim === val
+                          ? 'bg-amber-400 border-amber-200'
+                          : 'bg-slate-950 border-slate-800'
                       }`}
                     >
                       <Text
                         className={`block text-xs leading-none text-center ${
-                          selectedTarget === p.seat
-                            ? 'text-white font-bold'
+                          speechDraft.claim === val
+                            ? 'text-slate-950 font-bold'
                             : 'text-slate-200'
                         }`}
                       >
-                        {`${p.seat}号${p.role === 'werewolf' ? '·狼' : ''}`}
+                        {label}
                       </Text>
                     </View>
                   ))}
                 </View>
+              ) : null}
 
-                <Button
-                  size="default"
-                  disabled={selectedTarget === null}
-                  style={
-                    selectedTarget !== null
-                      ? CRIMSON_BTN_STYLE
-                      : MUTED_DISABLED_BTN_STYLE
-                  }
-                  className="w-full border border-rose-400/35 font-bold"
-                  onClick={() => {
-                    if (selectedTarget !== null) {
-                      const t = selectedTarget
-                      setSelectedTarget(null)
-                      setMatch((m) => submitHumanWolfAction(m, t))
+              {speechStep === 'relation' && speechDraft.claim === 'seer' ? (
+                <View className="flex items-center gap-1">
+                  <View
+                    onClick={() =>
+                      setSpeechDraft((d) => ({
+                        ...d,
+                        checkIsWolf: !d.checkIsWolf,
+                      }))
                     }
-                  }}
-                >
-                  {selectedTarget !== null
-                    ? `确认袭击 ${selectedTarget}号`
-                    : '请点击四周头像或上方号码锁定刀口'}
-                </Button>
-              </View>
-            ) : null}
-
-            {/* D. 夜晚预言家查验操作舱（4列全量可见宫格） */}
-            {match.phase === 'night_seer' ? (
-              <View className="flex-1 flex flex-col justify-between gap-1.5">
-                <View className="grid grid-cols-4 gap-1.5">
-                  {alivePlayers
-                    .filter((p) => p.seat !== match.humanSeat)
-                    .map((p) => {
-                      const already = match.realSeerChecks.some(
-                        (c) => c.targetSeat === p.seat,
-                      )
-                      return (
-                        <View
-                          key={p.seat}
-                          onClick={() => {
-                            if (!already) setSelectedTarget(p.seat)
-                          }}
-                          className={`rounded-md py-1.5 text-center border ${
-                            already
-                              ? 'bg-slate-900/50 border-slate-800 opacity-50'
-                              : selectedTarget === p.seat
-                                ? 'bg-amber-400 border-amber-200'
-                                : 'bg-slate-950 border-slate-700'
+                    className={`px-2 py-1.5 rounded-lg border shrink-0 ${
+                      speechDraft.checkIsWolf
+                        ? 'bg-rose-600 border-rose-400'
+                        : 'bg-emerald-500 border-emerald-300'
+                    }`}
+                  >
+                    <Text
+                      className={`block text-xs leading-none font-bold ${
+                        speechDraft.checkIsWolf ? 'text-white' : 'text-slate-950'
+                      }`}
+                    >
+                      {speechDraft.checkIsWolf ? '查杀' : '金水'}
+                    </Text>
+                  </View>
+                  {match.seats
+                    .filter((s) => s.seat !== match.humanSeat)
+                    .map((s) => (
+                      <View
+                        key={s.seat}
+                        onClick={() =>
+                          setSpeechDraft((d) => ({
+                            ...d,
+                            checkTarget: s.seat,
+                          }))
+                        }
+                        className={`flex-1 rounded-lg py-1.5 text-center border ${
+                          speechDraft.checkTarget === s.seat
+                            ? 'bg-amber-400 border-amber-200'
+                            : 'bg-slate-950 border-slate-800'
+                        }`}
+                      >
+                        <Text
+                          className={`block text-xs leading-none text-center ${
+                            speechDraft.checkTarget === s.seat
+                              ? 'text-slate-950 font-bold'
+                              : 'text-slate-200'
                           }`}
                         >
-                          <Text
-                            className={`block text-xs leading-none text-center ${
-                              selectedTarget === p.seat && !already
-                                ? 'text-slate-950 font-bold'
-                                : 'text-slate-200'
-                            }`}
-                          >
-                            {already ? `${p.seat}已验` : `验 ${p.seat}号`}
-                          </Text>
-                        </View>
-                      )
-                    })}
+                          {`${s.seat}`}
+                        </Text>
+                      </View>
+                    ))}
                 </View>
+              ) : null}
 
+              {speechStep === 'relation' && speechDraft.claim !== 'seer' ? (
+                <View className="flex items-center gap-1">
+                  <View
+                    onClick={() =>
+                      setSpeechDraft((d) => ({ ...d, supportSeat: null }))
+                    }
+                    className={`px-2 py-1.5 rounded-lg border shrink-0 ${
+                      speechDraft.supportSeat === null
+                        ? 'bg-slate-700 border-slate-500'
+                        : 'bg-slate-950 border-slate-800'
+                    }`}
+                  >
+                    <Text className="block text-xs leading-none text-slate-200">
+                      无
+                    </Text>
+                  </View>
+                  {alivePlayers
+                    .filter((s) => s.seat !== match.humanSeat)
+                    .map((s) => (
+                      <View
+                        key={s.seat}
+                        onClick={() =>
+                          setSpeechDraft((d) => ({
+                            ...d,
+                            supportSeat: s.seat,
+                          }))
+                        }
+                        className={`flex-1 rounded-lg py-1.5 text-center border ${
+                          speechDraft.supportSeat === s.seat
+                            ? 'bg-emerald-500 border-emerald-300'
+                            : 'bg-slate-950 border-slate-800'
+                        }`}
+                      >
+                        <Text
+                          className={`block text-xs leading-none text-center ${
+                            speechDraft.supportSeat === s.seat
+                              ? 'text-slate-950 font-bold'
+                              : 'text-slate-200'
+                          }`}
+                        >
+                          {`${s.seat}`}
+                        </Text>
+                      </View>
+                    ))}
+                </View>
+              ) : null}
+
+              {speechStep === 'accuse' ? (
+                <View className="flex items-center gap-1">
+                  <View
+                    onClick={() =>
+                      setSpeechDraft((d) => ({ ...d, accuseSeat: null }))
+                    }
+                    className={`px-2 py-1.5 rounded-lg border shrink-0 ${
+                      speechDraft.accuseSeat === null
+                        ? 'bg-slate-700 border-slate-500'
+                        : 'bg-slate-950 border-slate-800'
+                    }`}
+                  >
+                    <Text className="block text-xs leading-none text-slate-200">
+                      无
+                    </Text>
+                  </View>
+                  {alivePlayers
+                    .filter((s) => s.seat !== match.humanSeat)
+                    .map((s) => (
+                      <View
+                        key={s.seat}
+                        onClick={() =>
+                          setSpeechDraft((d) => ({
+                            ...d,
+                            accuseSeat: s.seat,
+                          }))
+                        }
+                        className={`flex-1 rounded-lg py-1.5 text-center border ${
+                          speechDraft.accuseSeat === s.seat
+                            ? 'bg-rose-600 border-rose-400'
+                            : 'bg-slate-950 border-slate-800'
+                        }`}
+                      >
+                        <Text
+                          className={`block text-xs leading-none text-center ${
+                            speechDraft.accuseSeat === s.seat
+                              ? 'text-white font-bold'
+                              : 'text-slate-200'
+                          }`}
+                        >
+                          {`${s.seat}`}
+                        </Text>
+                      </View>
+                    ))}
+                </View>
+              ) : null}
+
+              <Button
+                size="sm"
+                style={GOLD_BTN_STYLE}
+                className="w-full shrink-0 border border-amber-200/50 font-bold"
+                onClick={() => setMatch((m) => submitHumanSpeech(m, speechDraft))}
+              >
+                发送发言
+              </Button>
+            </View>
+          ) : null}
+
+          {/* C. 夜晚狼人袭击：单行极简数字键 + 确认键 */}
+          {match.phase === 'night_wolf' ? (
+            <View className="flex flex-col gap-2">
+              <View className="flex items-center gap-1">
+                {alivePlayers.map((p) => (
+                  <View
+                    key={p.seat}
+                    onClick={() => setSelectedTarget(p.seat)}
+                    className={`flex-1 rounded-lg py-2 text-center border transition-transform active:scale-95 ${
+                      selectedTarget === p.seat
+                        ? 'bg-rose-600 border-rose-300'
+                        : 'bg-slate-950 border-slate-800'
+                    }`}
+                  >
+                    <Text
+                      className={`block text-xs leading-none text-center ${
+                        selectedTarget === p.seat
+                          ? 'text-white font-bold'
+                          : p.role === 'werewolf'
+                            ? 'text-rose-300'
+                            : 'text-slate-200'
+                      }`}
+                    >
+                      {`${p.seat}`}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
+              <Button
+                size="default"
+                disabled={selectedTarget === null}
+                style={
+                  selectedTarget !== null
+                    ? CRIMSON_BTN_STYLE
+                    : MUTED_DISABLED_BTN_STYLE
+                }
+                className="w-full border border-rose-400/30 font-bold"
+                onClick={() => {
+                  if (selectedTarget !== null) {
+                    const t = selectedTarget
+                    setSelectedTarget(null)
+                    setMatch((m) => submitHumanWolfAction(m, t))
+                  }
+                }}
+              >
+                {selectedTarget !== null
+                  ? `确认袭击 ${selectedTarget}号`
+                  : '选择袭击目标'}
+              </Button>
+            </View>
+          ) : null}
+
+          {/* D. 夜晚预言家查验：单行极简数字键 + 确认键 */}
+          {match.phase === 'night_seer' ? (
+            <View className="flex flex-col gap-2">
+              <View className="flex items-center gap-1">
+                {alivePlayers
+                  .filter((p) => p.seat !== match.humanSeat)
+                  .map((p) => {
+                    const already = match.realSeerChecks.some(
+                      (c) => c.targetSeat === p.seat,
+                    )
+                    return (
+                      <View
+                        key={p.seat}
+                        onClick={() => {
+                          if (!already) setSelectedTarget(p.seat)
+                        }}
+                        className={`flex-1 rounded-lg py-2 text-center border transition-transform active:scale-95 ${
+                          already
+                            ? 'bg-slate-900/40 border-slate-800 opacity-40'
+                            : selectedTarget === p.seat
+                              ? 'bg-amber-400 border-amber-200'
+                              : 'bg-slate-950 border-slate-800'
+                        }`}
+                      >
+                        <Text
+                          className={`block text-xs leading-none text-center ${
+                            selectedTarget === p.seat && !already
+                              ? 'text-slate-950 font-bold'
+                              : 'text-slate-200'
+                          }`}
+                        >
+                          {`${p.seat}`}
+                        </Text>
+                      </View>
+                    )
+                  })}
+              </View>
+
+              <Button
+                size="default"
+                disabled={selectedTarget === null}
+                style={
+                  selectedTarget !== null
+                    ? GOLD_BTN_STYLE
+                    : MUTED_DISABLED_BTN_STYLE
+                }
+                className="w-full border border-amber-400/30 font-bold"
+                onClick={() => {
+                  if (selectedTarget !== null) {
+                    const t = selectedTarget
+                    setSelectedTarget(null)
+                    setMatch((m) => submitHumanSeerAction(m, t))
+                  }
+                }}
+              >
+                {selectedTarget !== null
+                  ? `查验 ${selectedTarget}号身份`
+                  : '选择查验席位'}
+              </Button>
+            </View>
+          ) : null}
+
+          {/* E. 夜晚女巫双药：单行极简数字键 + 双药确认 */}
+          {match.phase === 'night_witch' ? (
+            <View className="flex flex-col gap-2">
+              {match.witchPoisonLeft ? (
+                <View className="flex items-center gap-1">
+                  {alivePlayers
+                    .filter((p) => p.seat !== match.humanSeat)
+                    .map((p) => (
+                      <View
+                        key={p.seat}
+                        onClick={() =>
+                          setSelectedTarget((prev) =>
+                            prev === p.seat ? null : p.seat,
+                          )
+                        }
+                        className={`flex-1 rounded-lg py-2 text-center border transition-transform active:scale-95 ${
+                          selectedTarget === p.seat
+                            ? 'bg-purple-600 border-purple-300'
+                            : 'bg-slate-950 border-slate-800'
+                        }`}
+                      >
+                        <Text
+                          className={`block text-xs leading-none text-center ${
+                            selectedTarget === p.seat
+                              ? 'text-white font-bold'
+                              : 'text-slate-200'
+                          }`}
+                        >
+                          {`${p.seat}`}
+                        </Text>
+                      </View>
+                    ))}
+                </View>
+              ) : null}
+
+              <View className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="default"
+                  className="border-slate-700 bg-slate-950 text-slate-200"
+                  onClick={() => {
+                    setSelectedTarget(null)
+                    setMatch((m) => submitHumanWitchAction(m, { type: 'pass' }))
+                  }}
+                >
+                  不用药
+                </Button>
+
+                {selectedTarget !== null && match.witchPoisonLeft ? (
+                  <Button
+                    size="default"
+                    className="flex-1 bg-purple-600 text-white font-bold"
+                    onClick={() => {
+                      const t = selectedTarget
+                      setSelectedTarget(null)
+                      setMatch((m) =>
+                        submitHumanWitchAction(m, {
+                          type: 'poison',
+                          targetSeat: t,
+                        }),
+                      )
+                    }}
+                  >
+                    {`毒药淘汰 ${selectedTarget}号`}
+                  </Button>
+                ) : match.witchAntidoteLeft && match.tonightWolfTarget !== null ? (
+                  <Button
+                    size="default"
+                    disabled={isWitchSelfSaveBlocked}
+                    style={
+                      isWitchSelfSaveBlocked
+                        ? MUTED_DISABLED_BTN_STYLE
+                        : undefined
+                    }
+                    className={
+                      isWitchSelfSaveBlocked
+                        ? 'flex-1 border border-slate-700'
+                        : 'flex-1 bg-emerald-500 text-slate-950 font-bold'
+                    }
+                    onClick={() => {
+                      setSelectedTarget(null)
+                      setMatch((m) => submitHumanWitchAction(m, { type: 'save' }))
+                    }}
+                  >
+                    {isWitchSelfSaveBlocked
+                      ? '次夜不可自救'
+                      : `解药救 ${match.tonightWolfTarget}号`}
+                  </Button>
+                ) : null}
+              </View>
+            </View>
+          ) : null}
+
+          {/* F. 猎人出局反击：单行数字键 + 确认 */}
+          {match.phase === 'hunter_shoot' ? (
+            <View className="flex flex-col gap-2">
+              <View className="flex items-center gap-1">
+                {alivePlayers.map((p) => (
+                  <View
+                    key={p.seat}
+                    onClick={() => setSelectedTarget(p.seat)}
+                    className={`flex-1 rounded-lg py-2 text-center border transition-transform active:scale-95 ${
+                      selectedTarget === p.seat
+                        ? 'bg-amber-400 border-amber-200'
+                        : 'bg-slate-950 border-slate-800'
+                    }`}
+                  >
+                    <Text
+                      className={`block text-xs leading-none text-center ${
+                        selectedTarget === p.seat
+                          ? 'text-slate-950 font-bold'
+                          : 'text-slate-200'
+                      }`}
+                    >
+                      {`${p.seat}`}
+                    </Text>
+                  </View>
+                ))}
+              </View>
+
+              <View className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="default"
+                  className="border-slate-700 bg-slate-950 text-slate-300"
+                  onClick={() => {
+                    setSelectedTarget(null)
+                    setMatch((m) => submitHumanHunterShot(m, null))
+                  }}
+                >
+                  压弩放弃
+                </Button>
                 <Button
                   size="default"
                   disabled={selectedTarget === null}
@@ -1689,447 +1509,315 @@ export default function Index() {
                       ? GOLD_BTN_STYLE
                       : MUTED_DISABLED_BTN_STYLE
                   }
-                  className="w-full border border-amber-400/30 font-bold"
+                  className="flex-1 border border-amber-400/35 font-bold"
                   onClick={() => {
                     if (selectedTarget !== null) {
                       const t = selectedTarget
                       setSelectedTarget(null)
-                      setMatch((m) => submitHumanSeerAction(m, t))
+                      setMatch((m) => submitHumanHunterShot(m, t))
                     }
                   }}
                 >
                   {selectedTarget !== null
-                    ? `水晶球查验 ${selectedTarget}号真伪`
-                    : '请点击四周头像或上方号码选择查验对象'}
+                    ? `猎弩带走 ${selectedTarget}号`
+                    : '选择带走目标'}
                 </Button>
               </View>
-            ) : null}
+            </View>
+          ) : null}
 
-            {/* E. 夜晚女巫双药操作舱（4列全量可见宫格） */}
-            {match.phase === 'night_witch' ? (
-              <View className="flex-1 flex flex-col justify-between gap-1.5">
-                {match.witchPoisonLeft ? (
-                  <View className="grid grid-cols-4 gap-1">
-                    {alivePlayers
-                      .filter((p) => p.seat !== match.humanSeat)
-                      .map((p) => (
-                        <View
-                          key={p.seat}
-                          onClick={() =>
-                            setSelectedTarget((prev) =>
-                              prev === p.seat ? null : p.seat,
-                            )
-                          }
-                          className={`rounded-md py-1 text-center border ${
-                            selectedTarget === p.seat
-                              ? 'bg-purple-600 border-purple-300'
-                              : 'bg-slate-950 border-slate-700'
-                          }`}
-                        >
-                          <Text
-                            className={`block text-xs leading-none text-center ${
-                              selectedTarget === p.seat
-                                ? 'text-white font-bold'
-                                : 'text-slate-200'
-                            }`}
-                          >
-                            {`毒 ${p.seat}号`}
-                          </Text>
-                        </View>
-                      ))}
-                  </View>
-                ) : (
-                  <Text className="block text-xs text-slate-400">
-                    毒药已耗尽，请决定是否使用解药或直接闭眼
-                  </Text>
-                )}
-
-                <View className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="border-slate-700 bg-slate-950 text-slate-200"
-                    onClick={() => {
-                      setSelectedTarget(null)
-                      setMatch((m) => submitHumanWitchAction(m, { type: 'pass' }))
-                    }}
-                  >
-                    不用药闭眼
-                  </Button>
-
-                  {selectedTarget !== null && match.witchPoisonLeft ? (
-                    <Button
-                      size="sm"
-                      className="flex-1 bg-purple-600 text-white font-bold"
-                      onClick={() => {
-                        const t = selectedTarget
-                        setSelectedTarget(null)
-                        setMatch((m) =>
-                          submitHumanWitchAction(m, {
-                            type: 'poison',
-                            targetSeat: t,
-                          }),
-                        )
-                      }}
-                    >
-                      {`施放毒药淘汰 ${selectedTarget}号`}
-                    </Button>
-                  ) : match.witchAntidoteLeft && match.tonightWolfTarget !== null ? (
-                    <Button
-                      size="sm"
-                      disabled={isWitchSelfSaveBlocked}
-                      style={
-                        isWitchSelfSaveBlocked
-                          ? MUTED_DISABLED_BTN_STYLE
-                          : undefined
-                      }
-                      className={
-                        isWitchSelfSaveBlocked
-                          ? 'flex-1 border border-slate-700'
-                          : 'flex-1 bg-emerald-500 text-slate-950 font-bold'
-                      }
-                      onClick={() => {
-                        setSelectedTarget(null)
-                        setMatch((m) => submitHumanWitchAction(m, { type: 'save' }))
-                      }}
-                    >
-                      {isWitchSelfSaveBlocked
-                        ? '次夜不可自救'
-                        : `解药救起 ${match.tonightWolfTarget}号`}
-                    </Button>
-                  ) : null}
-                </View>
-              </View>
-            ) : null}
-
-            {/* F. 猎人出局反击操作舱（4列全量可见宫格） */}
-            {match.phase === 'hunter_shoot' ? (
-              <View className="flex-1 flex flex-col justify-between gap-1.5">
-                <View className="grid grid-cols-4 gap-1">
-                  {alivePlayers.map((p) => (
-                    <View
-                      key={p.seat}
-                      onClick={() => setSelectedTarget(p.seat)}
-                      className={`rounded-md py-1 text-center border ${
-                        selectedTarget === p.seat
-                          ? 'bg-amber-400 border-amber-200'
-                          : 'bg-slate-950 border-slate-700'
-                      }`}
-                    >
-                      <Text
-                        className={`block text-xs leading-none text-center ${
+          {/* G. 白天放逐公投：单行极简数字键 + 确认键 */}
+          {match.phase === 'day_vote' ? (
+            <View className="flex flex-col gap-2">
+              {humanPlayer.alive ? (
+                <View className="flex items-center gap-1">
+                  {alivePlayers
+                    .filter((p) => p.seat !== match.humanSeat)
+                    .map((p) => (
+                      <View
+                        key={p.seat}
+                        onClick={() => setSelectedTarget(p.seat)}
+                        className={`flex-1 rounded-lg py-2 text-center border transition-transform active:scale-95 ${
                           selectedTarget === p.seat
-                            ? 'text-slate-950 font-bold'
-                            : 'text-slate-200'
+                            ? 'bg-amber-400 border-amber-200'
+                            : 'bg-slate-950 border-slate-800'
                         }`}
                       >
-                        {`带走${p.seat}号`}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
-
-                <View className="flex gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="border-slate-700 bg-slate-950 text-slate-300"
-                    onClick={() => {
-                      setSelectedTarget(null)
-                      setMatch((m) => submitHumanHunterShot(m, null))
-                    }}
-                  >
-                    压弩放弃
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={selectedTarget === null}
-                    style={
-                      selectedTarget !== null
-                        ? GOLD_BTN_STYLE
-                        : MUTED_DISABLED_BTN_STYLE
-                    }
-                    className="flex-1 border border-amber-400/35 font-bold"
-                    onClick={() => {
-                      if (selectedTarget !== null) {
-                        const t = selectedTarget
-                        setSelectedTarget(null)
-                        setMatch((m) => submitHumanHunterShot(m, t))
-                      }
-                    }}
-                  >
-                    {selectedTarget !== null
-                      ? `猎弩带走 ${selectedTarget}号`
-                      : '点选目标发动猎弩'}
-                  </Button>
-                </View>
-              </View>
-            ) : null}
-
-            {/* G. 白天首轮公投操作舱（5列全量可见宫格） */}
-            {match.phase === 'day_vote' ? (
-              <View className="flex-1 flex flex-col justify-between gap-1.5">
-                {humanPlayer.alive ? (
-                  <View className="grid grid-cols-5 gap-1">
-                    {alivePlayers
-                      .filter((p) => p.seat !== match.humanSeat)
-                      .map((p) => (
-                        <View
-                          key={p.seat}
-                          onClick={() => setSelectedTarget(p.seat)}
-                          className={`rounded-md py-1.5 text-center border ${
+                        <Text
+                          className={`block text-xs leading-none text-center ${
                             selectedTarget === p.seat
-                              ? 'bg-amber-400 border-amber-200'
-                              : 'bg-slate-950 border-slate-700'
+                              ? 'text-slate-950 font-bold'
+                              : 'text-slate-200'
                           }`}
                         >
-                          <Text
-                            className={`block text-xs leading-none text-center ${
-                              selectedTarget === p.seat
-                                ? 'text-slate-950 font-bold'
-                                : 'text-slate-200'
-                            }`}
-                          >
-                            {`投${p.seat}号`}
-                          </Text>
-                        </View>
-                      ))}
-                    <View
-                      onClick={() => setSelectedTarget(-1)}
-                      className={`rounded-md py-1.5 text-center border ${
+                          {`${p.seat}`}
+                        </Text>
+                      </View>
+                    ))}
+                  <View
+                    onClick={() => setSelectedTarget(-1)}
+                    className={`px-2.5 rounded-lg py-2 text-center border shrink-0 transition-transform active:scale-95 ${
+                      selectedTarget === -1
+                        ? 'bg-slate-600 border-slate-400'
+                        : 'bg-slate-950 border-slate-800'
+                    }`}
+                  >
+                    <Text
+                      className={`block text-xs leading-none text-center ${
                         selectedTarget === -1
-                          ? 'bg-slate-600 border-slate-400'
+                          ? 'text-white font-bold'
+                          : 'text-slate-400'
+                      }`}
+                    >
+                      弃
+                    </Text>
+                  </View>
+                </View>
+              ) : null}
+
+              <Button
+                size="default"
+                disabled={isVoteSubmitDisabled}
+                style={
+                  !isVoteSubmitDisabled
+                    ? GOLD_BTN_STYLE
+                    : MUTED_DISABLED_BTN_STYLE
+                }
+                className="w-full border border-amber-400/30 font-bold"
+                onClick={() => {
+                  const voteSeat =
+                    !humanPlayer.alive || selectedTarget === -1
+                      ? null
+                      : selectedTarget
+                  setSelectedTarget(null)
+                  setMatch((m) => submitDayVote(m, voteSeat))
+                }}
+              >
+                {!humanPlayer.alive
+                  ? '揭晓公投票型'
+                  : selectedTarget === -1
+                    ? '确认弃票'
+                    : selectedTarget !== null
+                      ? `确认投给 ${selectedTarget}号`
+                      : '选择放逐席位'}
+              </Button>
+            </View>
+          ) : null}
+
+          {/* H. 平票 PK 辩词 */}
+          {match.phase === 'day_pk_speech' ? (
+            isHumanPkSpeaking ? (
+              <View className="flex flex-col gap-2">
+                <View className="flex gap-1.5">
+                  {PK_DEFENSE_OPTIONS.map((opt, idx) => (
+                    <View
+                      key={opt.tag}
+                      onClick={() => setPkOptionIdx(idx)}
+                      className={`flex-1 rounded-lg py-1.5 text-center border ${
+                        pkOptionIdx === idx
+                          ? 'bg-amber-400 border-amber-200'
                           : 'bg-slate-950 border-slate-800'
                       }`}
                     >
                       <Text
                         className={`block text-xs leading-none text-center ${
-                          selectedTarget === -1
-                            ? 'text-white font-bold'
-                            : 'text-slate-400'
+                          pkOptionIdx === idx
+                            ? 'text-slate-950 font-bold'
+                            : 'text-slate-200'
                         }`}
                       >
-                        弃票
+                        {opt.tag}
                       </Text>
                     </View>
-                  </View>
-                ) : (
-                  <Text className="block text-xs text-slate-400">
-                    你已出局无投票权，点击下方揭晓存活玩家公投结果
-                  </Text>
-                )}
-
+                  ))}
+                </View>
                 <Button
                   size="default"
-                  disabled={isVoteSubmitDisabled}
+                  style={GOLD_BTN_STYLE}
+                  className="w-full border border-amber-200/50 font-bold"
+                  onClick={() =>
+                    setMatch((m) =>
+                      stepPkSpeech(
+                        m,
+                        PK_DEFENSE_OPTIONS[pkOptionIdx]?.line ??
+                          PK_DEFENSE_OPTIONS[0].line,
+                      ),
+                    )
+                  }
+                >
+                  发送 PK 辩词
+                </Button>
+              </View>
+            ) : (
+              <Button
+                size="default"
+                style={GOLD_BTN_STYLE}
+                className="w-full border border-amber-200/50 font-bold"
+                onClick={() => setMatch((m) => stepPkSpeech(m))}
+              >
+                {currentSpeakerSeat !== null
+                  ? `下一条 PK 辩词（${currentSpeakerSeat}号）`
+                  : '进入二次 PK 投票'}
+              </Button>
+            )
+          ) : null}
+
+          {/* I. 二次 PK 投票 */}
+          {match.phase === 'day_pk_vote' ? (
+            isPkVoter ? (
+              <View className="flex flex-col gap-2">
+                <View className="flex gap-2">
+                  {match.pkCandidates.map((c) => (
+                    <View
+                      key={c}
+                      onClick={() => setSelectedTarget(c)}
+                      className={`flex-1 rounded-lg py-2 text-center border ${
+                        selectedTarget === c
+                          ? 'bg-amber-400 border-amber-200'
+                          : 'bg-slate-950 border-slate-800'
+                      }`}
+                    >
+                      <Text
+                        className={`block text-xs leading-none text-center ${
+                          selectedTarget === c
+                            ? 'text-slate-950 font-bold'
+                            : 'text-slate-200'
+                        }`}
+                      >
+                        {`投 ${c}号`}
+                      </Text>
+                    </View>
+                  ))}
+                </View>
+                <Button
+                  size="default"
+                  disabled={selectedTarget === null}
                   style={
-                    !isVoteSubmitDisabled
+                    selectedTarget !== null
                       ? GOLD_BTN_STYLE
                       : MUTED_DISABLED_BTN_STYLE
                   }
                   className="w-full border border-amber-400/35 font-bold"
                   onClick={() => {
-                    const voteSeat =
-                      !humanPlayer.alive || selectedTarget === -1
-                        ? null
-                        : selectedTarget
+                    const t = selectedTarget
                     setSelectedTarget(null)
-                    setMatch((m) => submitDayVote(m, voteSeat))
+                    setMatch((m) => submitPkVote(m, t))
                   }}
                 >
-                  {!humanPlayer.alive
-                    ? '揭晓全场放逐公投票型'
-                    : selectedTarget === -1
-                      ? '确认弃票并开票'
-                      : selectedTarget !== null
-                        ? `确认投票放逐 ${selectedTarget}号`
-                        : '请点击四周头像或上方号码投出放逐票'}
+                  {selectedTarget !== null
+                    ? `确认投给 ${selectedTarget}号`
+                    : '选择 PK 台候选人'}
                 </Button>
               </View>
-            ) : null}
+            ) : (
+              <Button
+                size="default"
+                style={GOLD_BTN_STYLE}
+                className="w-full border border-amber-200/50 font-bold"
+                onClick={() => setMatch((m) => submitPkVote(m, null))}
+              >
+                揭晓二次 PK 结果
+              </Button>
+            )
+          ) : null}
 
-            {/* H. 平票 PK 辩词操作舱 */}
-            {match.phase === 'day_pk_speech' ? (
-              <View className="flex-1 flex flex-col justify-between gap-1.5">
-                {isHumanPkSpeaking ? (
-                  <>
-                    <View className="flex gap-1.5">
-                      {PK_DEFENSE_OPTIONS.map((opt, idx) => (
-                        <Button
-                          key={opt.tag}
-                          size="xs"
-                          variant={pkOptionIdx === idx ? 'default' : 'outline'}
-                          className={
-                            pkOptionIdx === idx
-                              ? 'flex-1 bg-amber-400 text-slate-950 font-semibold'
-                              : 'flex-1 bg-slate-950 border-slate-700 text-slate-300'
-                          }
-                          onClick={() => setPkOptionIdx(idx)}
-                        >
-                          {opt.tag}
-                        </Button>
-                      ))}
-                    </View>
-                    <Button
-                      size="lg"
-                      style={GOLD_BTN_STYLE}
-                      className="w-full border border-amber-200/50 font-bold"
-                      onClick={() =>
-                        setMatch((m) =>
-                          stepPkSpeech(
-                            m,
-                            PK_DEFENSE_OPTIONS[pkOptionIdx]?.line ??
-                              PK_DEFENSE_OPTIONS[0].line,
-                          ),
-                        )
-                      }
-                    >
-                      发表 PK 拉票辩词
-                    </Button>
-                  </>
-                ) : (
-                  <View className="flex-1 flex flex-col justify-center">
-                    <Button
-                      size="lg"
-                      style={GOLD_BTN_STYLE}
-                      className="w-full border border-amber-200/50 font-bold"
-                      onClick={() => setMatch((m) => stepPkSpeech(m))}
-                    >
-                      {currentSpeakerSeat !== null
-                        ? `听取 PK 台 ${currentSpeakerSeat}号 辩词`
-                        : '进入二次 PK 决胜投票'}
-                    </Button>
-                  </View>
-                )}
-              </View>
-            ) : null}
+          {/* J. 票型揭晓推进 */}
+          {match.phase === 'exile_result' ? (
+            <Button
+              size="lg"
+              style={GOLD_BTN_STYLE}
+              className="w-full border border-amber-200/50 font-bold"
+              onClick={() => setMatch((m) => proceedAfterExileResult(m))}
+            >
+              继续下一阶段
+            </Button>
+          ) : null}
 
-            {/* I. 平票二次 PK 投票操作舱 */}
-            {match.phase === 'day_pk_vote' ? (
-              <View className="flex-1 flex flex-col justify-between gap-1.5">
-                {isPkVoter ? (
-                  <>
-                    <View className="flex gap-2">
-                      {match.pkCandidates.map((c) => (
-                        <Button
-                          key={c}
-                          size="sm"
-                          variant={selectedTarget === c ? 'default' : 'outline'}
-                          className={
-                            selectedTarget === c
-                              ? 'flex-1 bg-amber-400 text-slate-950 font-semibold'
-                              : 'flex-1 bg-slate-950 border-slate-700 text-slate-200'
-                          }
-                          onClick={() => setSelectedTarget(c)}
-                        >
-                          {`投 PK台 ${c}号`}
-                        </Button>
-                      ))}
-                    </View>
-                    <Button
-                      size="lg"
-                      disabled={selectedTarget === null}
-                      style={
-                        selectedTarget !== null
-                          ? GOLD_BTN_STYLE
-                          : MUTED_DISABLED_BTN_STYLE
-                      }
-                      className="w-full border border-amber-400/35 font-bold"
-                      onClick={() => {
-                        const t = selectedTarget
-                        setSelectedTarget(null)
-                        setMatch((m) => submitPkVote(m, t))
-                      }}
-                    >
-                      {selectedTarget !== null
-                        ? `确认决胜投票放逐 ${selectedTarget}号`
-                        : '请选择一名 PK 台候选人'}
-                    </Button>
-                  </>
-                ) : (
-                  <View className="flex-1 flex flex-col justify-center">
-                    <Button
-                      size="lg"
-                      style={GOLD_BTN_STYLE}
-                      className="w-full border border-amber-200/50 font-bold"
-                      onClick={() => setMatch((m) => submitPkVote(m, null))}
-                    >
-                      揭晓二次 PK 投票结果
-                    </Button>
-                  </View>
-                )}
-              </View>
-            ) : null}
+          {/* K. 终局重开与分享 */}
+          {match.phase === 'game_over' ? (
+            <View className="flex gap-2">
+              <Button
+                size="lg"
+                style={GOLD_BTN_STYLE}
+                className="flex-1 border border-amber-200/50 font-bold"
+                onClick={handleRestartMatch}
+              >
+                再来一局
+              </Button>
+              <Button
+                openType="share"
+                variant="outline"
+                size="lg"
+                className="border-amber-400/50 bg-slate-950 text-amber-200"
+              >
+                分享挑战
+              </Button>
+            </View>
+          ) : null}
+        </View>
+      </View>
 
-            {/* J. 票型结算确认操作舱 */}
-            {match.phase === 'exile_result' ? (
-              <View className="flex-1 flex flex-col justify-between">
-                <Text className="block text-xs text-slate-400">
-                  四周各席位头像下方已同步标注本轮实际投票去向
-                </Text>
-                <Button
-                  size="lg"
-                  style={GOLD_BTN_STYLE}
-                  className="w-full border border-amber-200/50 font-bold"
-                  onClick={() => setMatch((m) => proceedAfterExileResult(m))}
-                >
-                  确认票型结算 · 推进下一阶段
-                </Button>
-              </View>
-            ) : null}
+      {/* ==================== 极简开局身份提示浮层（点击直接开局） ==================== */}
+      {match.phase === 'deal' ? (
+        <View className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/85 px-7">
+          <View className="ww-card-reveal w-full max-w-xs rounded-2xl border border-amber-400/50 bg-slate-900/95 p-5 flex flex-col items-center text-center shadow-2xl">
+            <Text className="block text-xs text-amber-300/85 mb-2">
+              9人预女猎标准局 · 随机分配身份
+            </Text>
 
-            {/* K. 终局复盘与重开操作舱 */}
-            {match.phase === 'game_over' ? (
-              <View className="flex-1 flex flex-col justify-between">
-                <Text className="block text-xs text-slate-400">
-                  本局已结束，可重新随机抽取身份开局或分享牌桌
-                </Text>
-                <View className="flex gap-2">
-                  <Button
-                    size="lg"
-                    style={GOLD_BTN_STYLE}
-                    className="flex-1 border border-amber-200/50 font-bold"
-                    onClick={handleRestartMatch}
-                  >
-                    再来一局 · 随机洗牌
-                  </Button>
-                  <Button
-                    openType="share"
-                    variant="outline"
-                    size="lg"
-                    className="border-amber-400/50 bg-slate-950 text-amber-200"
-                  >
-                    邀请挑战
-                  </Button>
-                </View>
-              </View>
-            ) : null}
+            <Image
+              src={WEREWOLF_ASSETS.roles[humanPlayer.role]}
+              mode="aspectFill"
+              className="w-36 h-48 rounded-xl border-2 border-amber-400/75 shadow-lg mb-3"
+            />
+
+            <Text
+              style={SERIF_TITLE_STYLE}
+              className="block text-lg font-bold text-amber-100 mb-1"
+            >
+              {`${match.humanSeat}号 · ${humanRoleSpec.name}`}
+            </Text>
+
+            <Text className="block text-xs leading-5 text-slate-300 mb-3">
+              {humanPlayer.role === 'werewolf'
+                ? `狼人阵营 · 本局同伴：${wolfTeammates.map((w) => `${w.seat}号`).join('、')}`
+                : humanRoleSpec.abilityDesc}
+            </Text>
+
+            <Button
+              size="lg"
+              style={GOLD_BTN_STYLE}
+              className="w-full border border-amber-200/60 font-bold"
+              onClick={handleDirectStartGame}
+            >
+              开始对局
+            </Button>
           </View>
         </View>
-      )}
+      ) : null}
 
-      {/* ==================== 页内轻量弹层 ==================== */}
+      {/* ==================== 轻量辅助弹层 ==================== */}
 
-      {/* 弹层 1：查看我方底牌与夜间笔记 */}
+      {/* 点击本人头像查看底牌与技能笔记 */}
       {showIdentityModal ? (
         <View
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-5"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-6"
           onClick={() => setShowIdentityModal(false)}
         >
           <View
-            className="w-full max-w-sm rounded-2xl border border-amber-400/50 bg-slate-900 p-4 flex flex-col items-center"
+            className="ww-bubble-enter w-full max-w-xs rounded-2xl border border-amber-400/50 bg-slate-900 p-4 flex flex-col items-center"
             onClick={(e) => e.stopPropagation()}
           >
             <Image
               src={WEREWOLF_ASSETS.roles[humanPlayer.role]}
               mode="aspectFill"
-              className="w-36 h-48 rounded-xl border border-amber-400/60 mb-3"
+              className="w-32 h-44 rounded-xl border border-amber-400/60 mb-2.5"
             />
             <Text
               style={SERIF_TITLE_STYLE}
               className="block text-base font-bold text-amber-200 mb-1"
             >
-              {`你的底牌：${match.humanSeat}号 · ${humanRoleSpec.name}`}
+              {`${match.humanSeat}号 · ${humanRoleSpec.name}`}
             </Text>
             <Text className="block text-xs leading-5 text-slate-300 text-center mb-2">
               {humanRoleSpec.abilityDesc}
@@ -2141,41 +1829,41 @@ export default function Index() {
             ) : null}
             {humanPlayer.role === 'seer' && match.realSeerChecks.length > 0 ? (
               <Text className="block text-xs text-amber-300 mb-3">
-                {`查验笔记：${match.realSeerChecks
+                {`查验：${match.realSeerChecks
                   .map(
                     (c) =>
-                      `第${c.round}夜 ${c.targetSeat}号=${c.isWolf ? '查杀' : '金水'}`,
+                      `${c.targetSeat}号=${c.isWolf ? '查杀' : '金水'}`,
                   )
-                  .join('；')}`}
+                  .join(' · ')}`}
               </Text>
             ) : null}
             {humanPlayer.role === 'witch' ? (
               <Text className="block text-xs text-emerald-300 mb-3">
-                {`药剂余量：解药${match.witchAntidoteLeft ? '1瓶' : '已用'} · 毒药${
-                  match.witchPoisonLeft ? '1瓶' : '已用'
+                {`解药:${match.witchAntidoteLeft ? '有' : '无'} · 毒药:${
+                  match.witchPoisonLeft ? '有' : '无'
                 }`}
               </Text>
             ) : null}
             <Button
-              size="default"
+              size="sm"
               style={GOLD_BTN_STYLE}
               className="w-full font-bold"
               onClick={() => setShowIdentityModal(false)}
             >
-              合上底牌继续推理
+              返回对局
             </Button>
           </View>
         </View>
       ) : null}
 
-      {/* 弹层 2：点击任意玩家头像查阅其个人发言档案 */}
+      {/* 点击其他头像查看该席位单独发言汇总 */}
       {inspectedPlayer !== null ? (
         <View
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-5"
           onClick={() => setInspectSeatNum(null)}
         >
           <View
-            className="w-full max-w-sm rounded-2xl border border-amber-500/40 bg-slate-900 p-4"
+            className="ww-bubble-enter w-full max-w-sm rounded-2xl border border-amber-500/40 bg-slate-900 p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <View className="flex items-center justify-between mb-2">
@@ -2183,32 +1871,30 @@ export default function Index() {
                 style={SERIF_TITLE_STYLE}
                 className="text-sm font-bold text-amber-200"
               >
-                {`${inspectedPlayer.seat}号席位${
-                  inspectedPlayer.isHuman ? '（你）' : ''
-                } · 发言档案`}
+                {`${inspectedPlayer.seat}号发言记录`}
               </Text>
               <Badge className="bg-slate-800 text-slate-200">
                 {inspectedPlayer.alive
-                  ? '在场存活'
+                  ? '在场'
                   : `${getOutStampText(inspectedPlayer.outReason)}出局`}
               </Badge>
             </View>
-            <ScrollView scrollY className="max-h-64 mb-3">
+            <ScrollView scrollY className="max-h-60 mb-3">
               {inspectedLogs.length === 0 ? (
                 <Text className="block text-xs text-slate-400 py-5 text-center">
-                  该席位暂未公开发言
+                  该席位暂未发言
                 </Text>
               ) : (
                 <View className="flex flex-col gap-2">
                   {inspectedLogs.map((l) => (
                     <View
                       key={l.id}
-                      className="rounded-lg bg-slate-950 p-2.5 border border-slate-800"
+                      className="rounded-2xl rounded-tl-sm bg-slate-800/90 px-3 py-2 border border-slate-700"
                     >
-                      <Text className="block text-xs font-medium text-amber-300 mb-0.5">
+                      <Text className="block text-xs text-amber-300 mb-0.5">
                         {l.stageLabel}
                       </Text>
-                      <Text className="block text-xs leading-5 text-slate-200">
+                      <Text className="block text-xs leading-5 text-slate-100">
                         {l.content}
                       </Text>
                     </View>
@@ -2217,99 +1903,32 @@ export default function Index() {
               )}
             </ScrollView>
             <Button
-              size="default"
+              size="sm"
               style={GOLD_BTN_STYLE}
               className="w-full font-bold"
               onClick={() => setInspectSeatNum(null)}
             >
-              返回圆桌
+              关闭
             </Button>
           </View>
         </View>
       ) : null}
 
-      {/* 弹层 3：全盘完整发言与昼夜记录抽屉 */}
-      {showLogModal ? (
-        <View
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4"
-          onClick={() => setShowLogModal(false)}
-        >
-          <View
-            className="w-full max-w-md rounded-2xl border border-amber-500/40 bg-slate-900 p-4"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <View className="flex items-center justify-between mb-2.5">
-              <Text
-                style={SERIF_TITLE_STYLE}
-                className="text-sm font-bold text-amber-200"
-              >
-                圆桌全盘发言与事件记录
-              </Text>
-              <Text className="text-xs text-slate-400">
-                {`共 ${match.publicLogs.length} 条`}
-              </Text>
-            </View>
-            <ScrollView scrollY className="max-h-96 mb-3">
-              <View className="flex flex-col gap-2 pr-1">
-                {match.publicLogs.map((entry) => (
-                  <View
-                    key={entry.id}
-                    className={`rounded-xl px-3 py-2 ${
-                      entry.isSystem
-                        ? 'bg-amber-500/10 border border-amber-400/25'
-                        : entry.seat === match.humanSeat
-                          ? 'bg-indigo-950/80 border border-amber-400/40'
-                          : 'bg-slate-950/90 border border-slate-800'
-                    }`}
-                  >
-                    <View className="flex items-center justify-between mb-0.5">
-                      <Text className="text-xs font-semibold text-amber-300">
-                        {entry.isSystem
-                          ? `【${entry.stageLabel}】`
-                          : `${entry.seat}号${
-                              entry.seat === match.humanSeat ? '(你)' : ''
-                            } · ${entry.stageLabel}`}
-                      </Text>
-                      {entry.claimTag !== undefined && entry.claimTag.length > 0 ? (
-                        <Text className="text-xs px-1.5 py-0.5 rounded bg-amber-400/20 text-amber-200">
-                          {entry.claimTag}
-                        </Text>
-                      ) : null}
-                    </View>
-                    <Text className="block text-xs leading-5 text-slate-200">
-                      {entry.content}
-                    </Text>
-                  </View>
-                ))}
-              </View>
-            </ScrollView>
-            <Button
-              size="default"
-              style={GOLD_BTN_STYLE}
-              className="w-full font-bold"
-              onClick={() => setShowLogModal(false)}
-            >
-              返回对局
-            </Button>
-          </View>
-        </View>
-      ) : null}
-
-      {/* 弹层 4：终局上帝视角完整暗夜与票型时间线 */}
+      {/* 终局上帝视角完整时间线 */}
       {showTruthModal ? (
         <View
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4"
           onClick={() => setShowTruthModal(false)}
         >
           <View
-            className="w-full max-w-md rounded-2xl border border-amber-400/50 bg-slate-900 p-4"
+            className="ww-bubble-enter w-full max-w-md rounded-2xl border border-amber-400/50 bg-slate-900 p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <Text
               style={SERIF_TITLE_STYLE}
               className="block text-sm font-bold text-amber-200 mb-2.5"
             >
-              ✦ 上帝视角 · 9人底牌与暗夜完整时间线
+              ✦ 上帝视角 · 9人底牌与暗夜时间线
             </Text>
             <ScrollView scrollY className="max-h-96 mb-3">
               <View className="grid grid-cols-3 gap-2 mb-3">
@@ -2352,25 +1971,25 @@ export default function Index() {
               </View>
             </ScrollView>
             <Button
-              size="default"
+              size="sm"
               style={GOLD_BTN_STYLE}
               className="w-full font-bold"
               onClick={() => setShowTruthModal(false)}
             >
-              关闭复盘时间线
+              返回牌桌
             </Button>
           </View>
         </View>
       ) : null}
 
-      {/* 弹层 5：五大角色塔罗图鉴与 9 人标准局规则 */}
+      {/* 五大角色图鉴 */}
       {showRuleModal ? (
         <View
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-4"
           onClick={() => setShowRuleModal(false)}
         >
           <View
-            className="w-full max-w-md rounded-2xl border border-amber-400/40 bg-slate-900 p-4"
+            className="ww-bubble-enter w-full max-w-md rounded-2xl border border-amber-400/40 bg-slate-900 p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <View className="flex items-center gap-1.5 mb-2.5">
@@ -2379,7 +1998,7 @@ export default function Index() {
                 style={SERIF_TITLE_STYLE}
                 className="text-sm font-bold text-amber-200"
               >
-                9人预女猎标准局 · 角色图鉴与屠边规则
+                9人预女猎标准局 · 角色图鉴
               </Text>
             </View>
             <ScrollView scrollY className="max-h-96 mb-3">
@@ -2394,7 +2013,7 @@ export default function Index() {
                       <Image
                         src={WEREWOLF_ASSETS.roles[rid]}
                         mode="aspectFill"
-                        className="w-16 h-20 rounded-lg border border-amber-500/40 shrink-0"
+                        className="w-14 h-20 rounded-lg border border-amber-500/40 shrink-0"
                       />
                       <View className="flex-1">
                         <View className="flex items-center justify-between mb-0.5">
@@ -2415,12 +2034,12 @@ export default function Index() {
               </View>
             </ScrollView>
             <Button
-              size="default"
+              size="sm"
               style={GOLD_BTN_STYLE}
               className="w-full font-bold"
               onClick={() => setShowRuleModal(false)}
             >
-              返回圆桌对局
+              返回对局
             </Button>
           </View>
         </View>
