@@ -198,7 +198,7 @@ function buildSpeechPreview(
   if (draft.accuseSeat !== null) {
     parts.push(`怀疑并归票放逐 ${draft.accuseSeat}号！`)
   } else {
-    parts.push('暂不强行归票，听完后置位再定票型。')
+    parts.push('归票位视后置位表水再定。')
   }
 
   return parts.join('，')
@@ -935,12 +935,6 @@ export default function Index() {
 
         {/* -------------------- 下方 ~1/4：极简我方发言与操作按钮舱 -------------------- */}
         <View className="basis-1/4 min-h-0 shrink-0 border-t border-amber-500/20 bg-slate-900/95 px-3 py-2 flex flex-col justify-center overflow-hidden">
-          {match.phase === 'deal' ? (
-            <Text className="block text-xs text-slate-400 text-center">
-              确认上方身份提示后即可开始对局
-            </Text>
-          ) : null}
-
           {/* A. 白天 AI 自动发言流控制条 */}
           {match.phase === 'day_speech' && !isHumanSpeaking ? (
             <View className="flex flex-col gap-2">
@@ -1759,8 +1753,8 @@ export default function Index() {
 
       {/* ==================== 极简开局身份提示浮层（点击直接开局） ==================== */}
       {match.phase === 'deal' ? (
-        <View className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/85 px-7">
-          <View className="ww-card-reveal w-full max-w-xs rounded-2xl border border-amber-400/50 bg-slate-900/95 p-5 flex flex-col items-center text-center shadow-2xl">
+        <View className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/65 px-7">
+          <View className="ww-card-reveal w-full max-w-xs rounded-2xl border border-amber-400/55 bg-slate-900/95 p-5 flex flex-col items-center text-center shadow-2xl">
             <Text className="block text-xs text-amber-300/85 mb-2">
               9人预女猎标准局 · 随机分配身份
             </Text>

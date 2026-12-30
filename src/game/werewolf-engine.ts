@@ -1012,7 +1012,7 @@ export function submitHumanSpeech(
         }
       }
     } else {
-      parts.push('我是预言家起跳带队，请全桌好人听我归票')
+      parts.push('我是预言家起跳带队盘逻辑')
     }
   } else if (draft.claim === 'witch') {
     claimTag = '起跳女巫'
@@ -1049,7 +1049,7 @@ export function submitHumanSpeech(
     parts.push(`重点怀疑 ${draft.accuseSeat}号逻辑变形，号召今天归票放逐 ${draft.accuseSeat}号！`)
     adjustAllGoodSuspicion(state, susp, draft.accuseSeat, 14, human.seat)
   } else {
-    parts.push('暂不强行归票，听完后置位发言再定票型。')
+    parts.push('归票位视后置位表水再定。')
   }
 
   const nextClaim = draft.claim !== 'none' ? draft.claim : human.publicClaim

@@ -24,8 +24,8 @@ importers:
         specifier: ^0.1.19
         version: 0.1.19(@tarojs/components@4.2.0(@tarojs/helper@4.2.0)(@types/react@18.3.31)(postcss@8.5.32)(rollup@3.30.0)(webpack@5.106.2(@swc/core@1.3.96)(lightningcss@1.33.0)(postcss@8.5.32)))(react@18.3.1)
       '@open-dy/vibecoding-sdk-taro':
-        specifier: ^0.1.33
-        version: 0.1.33(1a3f0f035eb70ac71edd1bcaae6ceb8d)
+        specifier: ^0.1.35
+        version: 0.1.35(1a3f0f035eb70ac71edd1bcaae6ceb8d)
       '@tarojs/components':
         specifier: 4.2.0
         version: 4.2.0(@tarojs/helper@4.2.0)(@types/react@18.3.31)(postcss@8.5.32)(rollup@3.30.0)(webpack@5.106.2(@swc/core@1.3.96)(lightningcss@1.33.0)(postcss@8.5.32))
@@ -94,8 +94,8 @@ importers:
         specifier: ^9.18.0
         version: 9.39.5
       '@open-dy/vibecoding-cli':
-        specifier: ^0.1.53
-        version: 0.1.53(@open-dy/vibecoding-sdk-taro@0.1.33(1a3f0f035eb70ac71edd1bcaae6ceb8d))(@types/node@18.19.130)
+        specifier: ^0.1.56
+        version: 0.1.56(@open-dy/vibecoding-sdk-taro@0.1.35(1a3f0f035eb70ac71edd1bcaae6ceb8d))(@types/node@18.19.130)
       '@tailwindcss/postcss':
         specifier: ^4.2.1
         version: 4.3.4
@@ -2243,21 +2243,21 @@ packages:
       '@tarojs/components': ^4.2.0
       react: ^18.0.0
 
-  '@open-dy/vibecoding-cli@0.1.53':
-    resolution: {integrity: sha512-BH6RytB53zBXpCQsvP08I7sRlGSqGByowF1HusJnq1r5NzNPR+XWUE/CAMt/vqwZhZKHeVl55Hg7FYmOEe7enw==}
+  '@open-dy/vibecoding-cli@0.1.56':
+    resolution: {integrity: sha512-8CTwgNmXdWP1G/RoL1cQ0uw2azGkJ2KYi4R1Fx06I7zBEg4kkhyVYFj6DFd635dW3PLCWTjvW1fcddkj9ojp9Q==}
     engines: {node: '>=18'}
     hasBin: true
     peerDependencies:
-      '@open-dy/vibecoding-sdk-opencard': 0.1.35
-      '@open-dy/vibecoding-sdk-taro': 0.1.33
+      '@open-dy/vibecoding-sdk-opencard': 0.1.37
+      '@open-dy/vibecoding-sdk-taro': 0.1.35
     peerDependenciesMeta:
       '@open-dy/vibecoding-sdk-opencard':
         optional: true
       '@open-dy/vibecoding-sdk-taro':
         optional: true
 
-  '@open-dy/vibecoding-sdk-taro@0.1.33':
-    resolution: {integrity: sha512-Bz5HggRv3xer++Wf5dnwVJ8YT8CthaUh/qJW+jd9qKls8WTRPyp8TByEtbyTYtPWGdoHJXkcg0e0FKgd/Iniyg==}
+  '@open-dy/vibecoding-sdk-taro@0.1.35':
+    resolution: {integrity: sha512-GBr7sO2X0ehA2s1JK3CHTjgviAzfokVhSW2f3Ffo0KiwcQtiXrp5p94P8de5KKuhuMLOBWQwFXaeXzsmsCyOgg==}
     peerDependencies:
       '@babel/generator': ^7.29.0
       '@babel/parser': ^7.29.0
@@ -5467,6 +5467,9 @@ packages:
   json-schema-traverse@1.0.0:
     resolution: {integrity: sha512-NM8/P9n3XjXhIZn1lLhkFaACTOURQXjWhV4BA/RnOv8xvgqtqpAX9IO4mRQxSx1Rlo4tqzeqb0sOlruaOy3dug==}
 
+  json-schema-traverse@1.1.0:
+    resolution: {integrity: sha512-//F+WGC8uFp9ueYWUKQhHohF6O7Gud7No1BI/o8OsZ/i/m3AshiQbfgyz3tsTrdpATdM9o8/ngzoK2OmGRGeWw==}
+
   json-stable-stringify-without-jsonify@1.0.1:
     resolution: {integrity: sha512-Bdboy+l7tA3OGW6FjyFHWkP5LuByj1Tk33Ljyq0axyzdk9//JSi2u3fP1QSmd1KNwq6VOKYGlAu87CisVir6Pw==}
 
@@ -6840,8 +6843,8 @@ packages:
     resolution: {integrity: sha512-pN/yOAvcC+5rQ5nERGuwrjLlYvLTbCibnZ1I7B1LaiAz9BRBlE9GMgE/eqV30P7aJQUf7Ddimy/RsbYO/GrVGg==}
     engines: {node: '>= 10.13.0'}
 
-  schema-utils@4.8.7:
-    resolution: {integrity: sha512-TL0+BLZQMYoG5cSl7jn7SnQKYXMZPrffVBvvQHI47awo/mYo708xdEepGvK6LZ+Y1in9lo7EfcrO7R//OQifZQ==}
+  schema-utils@4.8.8:
+    resolution: {integrity: sha512-wwFYd8/1KlKvV3MV5zGIr0EjWXyex+2OMrtQSDmhtQDLOYeTpW03esDLL5gYpkSeu8umKhz/0yn5XeO5LHV60g==}
     engines: {node: '>= 10.13.0'}
     hasBin: true
     peerDependencies:
@@ -9724,7 +9727,7 @@ snapshots:
       '@tarojs/components': 4.2.0(@tarojs/helper@4.2.0)(@types/react@18.3.31)(postcss@8.5.32)(rollup@3.30.0)(webpack@5.106.2(@swc/core@1.3.96)(lightningcss@1.33.0)(postcss@8.5.32))
       react: 18.3.1
 
-  '@open-dy/vibecoding-cli@0.1.53(@open-dy/vibecoding-sdk-taro@0.1.33(1a3f0f035eb70ac71edd1bcaae6ceb8d))(@types/node@18.19.130)':
+  '@open-dy/vibecoding-cli@0.1.56(@open-dy/vibecoding-sdk-taro@0.1.35(1a3f0f035eb70ac71edd1bcaae6ceb8d))(@types/node@18.19.130)':
     dependencies:
       '@babel/parser': 7.29.12
       adm-zip: 0.5.18
@@ -9733,12 +9736,12 @@ snapshots:
       tar: 7.5.24
       tt-ide-cli: 0.1.34(@types/node@18.19.130)
     optionalDependencies:
-      '@open-dy/vibecoding-sdk-taro': 0.1.33(1a3f0f035eb70ac71edd1bcaae6ceb8d)
+      '@open-dy/vibecoding-sdk-taro': 0.1.35(1a3f0f035eb70ac71edd1bcaae6ceb8d)
     transitivePeerDependencies:
       - '@types/node'
       - supports-color
 
-  '@open-dy/vibecoding-sdk-taro@0.1.33(1a3f0f035eb70ac71edd1bcaae6ceb8d)':
+  '@open-dy/vibecoding-sdk-taro@0.1.35(1a3f0f035eb70ac71edd1bcaae6ceb8d)':
     dependencies:
       '@babel/generator': 7.29.12
       '@babel/parser': 7.29.12
@@ -11050,7 +11053,7 @@ snapshots:
     dependencies:
       fast-deep-equal: 3.1.5
       fast-uri: 3.1.9
-      json-schema-traverse: 1.0.0
+      json-schema-traverse: 1.1.0
       require-from-string: 2.0.2
 
   ansi-colors@4.1.3: {}
@@ -13478,6 +13481,8 @@ snapshots:
 
   json-schema-traverse@1.0.0: {}
 
+  json-schema-traverse@1.1.0: {}
+
   json-stable-stringify-without-jsonify@1.0.1: {}
 
   json5@1.0.2:
@@ -14875,7 +14880,7 @@ snapshots:
       ajv: 6.15.0
       ajv-keywords: 3.5.2(ajv@6.15.0)
 
-  schema-utils@4.8.7(webpack@5.106.2(@swc/core@1.3.96)(lightningcss@1.33.0)(postcss@8.5.32)):
+  schema-utils@4.8.8(webpack@5.106.2(@swc/core@1.3.96)(lightningcss@1.33.0)(postcss@8.5.32)):
     dependencies:
       '@types/json-schema': 7.0.15
       ajv: 8.21.0
@@ -15391,7 +15396,7 @@ snapshots:
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       jest-worker: 27.5.1
-      schema-utils: 4.8.7(webpack@5.106.2(@swc/core@1.3.96)(lightningcss@1.33.0)(postcss@8.5.32))
+      schema-utils: 4.8.8(webpack@5.106.2(@swc/core@1.3.96)(lightningcss@1.33.0)(postcss@8.5.32))
       terser: 5.51.2
       webpack: 5.106.2(@swc/core@1.3.96)(lightningcss@1.33.0)(postcss@8.5.32)
     optionalDependencies:
@@ -15854,7 +15859,7 @@ snapshots:
       loader-runner: 4.3.2
       mime-db: 1.54.0
       neo-async: 2.6.2
-      schema-utils: 4.8.7(webpack@5.106.2(@swc/core@1.3.96)(lightningcss@1.33.0)(postcss@8.5.32))
+      schema-utils: 4.8.8(webpack@5.106.2(@swc/core@1.3.96)(lightningcss@1.33.0)(postcss@8.5.32))
       tapable: 2.3.6
       terser-webpack-plugin: 5.6.1(@swc/core@1.3.96)(lightningcss@1.33.0)(postcss@8.5.32)(webpack@5.106.2(@swc/core@1.3.96)(lightningcss@1.33.0)(postcss@8.5.32))
       watchpack: 2.8.1
