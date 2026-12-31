@@ -20,8 +20,8 @@ export const ROLE_SPECS: Record<RoleId, RoleSpec> = {
     camp: 'wolf',
     group: 'wolf',
     badgeText: '狼人阵营',
-    abilityDesc: '每夜与狼队友共同袭击一名角色；白天可悍跳预言家、倒钩或冲锋混淆好人视线。',
-    winGoal: '达成屠边目标：淘汰全部3名神职，或淘汰全部3名平民。',
+    abilityDesc: '每晚和狼队友一起袭击一名玩家；白天可以假装好人或冒充预言家误导大家。',
+    winGoal: '淘汰全部3名神职，或淘汰全部3名平民即可获胜。',
   },
   seer: {
     id: 'seer',
@@ -29,8 +29,8 @@ export const ROLE_SPECS: Record<RoleId, RoleSpec> = {
     camp: 'good',
     group: 'god',
     badgeText: '神职 · 查验',
-    abilityDesc: '每夜可查验一名存活席位的真实阵营（金水好人 / 查杀狼人），白天起跳报信息带领好人。',
-    winGoal: '找出并放逐场上全部3名狼人。',
+    abilityDesc: '每晚可以查验一名存活玩家的阵营（好人或狼人），白天公布结果带领好人找狼。',
+    winGoal: '找出并投出场上全部3名狼人。',
   },
   witch: {
     id: 'witch',
@@ -38,8 +38,8 @@ export const ROLE_SPECS: Record<RoleId, RoleSpec> = {
     camp: 'good',
     group: 'god',
     badgeText: '神职 · 双药',
-    abilityDesc: '拥有一瓶解药（首夜可自救，次夜起不可自救）与一瓶毒药，同一夜不可同时使用两瓶药。',
-    winGoal: '善用解药保护好人、用毒药清除狼位，协助放逐全部3名狼人。',
+    abilityDesc: '有一瓶解药（第一晚可救自己，之后不可自救）和一瓶毒药，同一晚不能同时用两瓶药。',
+    winGoal: '用解药救好人、用毒药淘汰狼人，帮好人赢得胜利。',
   },
   hunter: {
     id: 'hunter',
@@ -47,8 +47,8 @@ export const ROLE_SPECS: Record<RoleId, RoleSpec> = {
     camp: 'good',
     group: 'god',
     badgeText: '神职 · 反击',
-    abilityDesc: '被狼人袭击出局或白天被放逐出局时，可发动猎弩带走场上任意一人（被女巫毒药淘汰除外）。',
-    winGoal: '隐藏威慑或关键时刻开弩带走狼人，协助好人获胜。',
+    abilityDesc: '被狼人袭击或白天被投出局时，可以反击带走任意一名存活玩家（被女巫毒死除外）。',
+    winGoal: '隐藏身份或关键时刻带走狼人，帮好人赢得胜利。',
   },
   villager: {
     id: 'villager',
@@ -56,17 +56,17 @@ export const ROLE_SPECS: Record<RoleId, RoleSpec> = {
     camp: 'good',
     group: 'villager',
     badgeText: '好人 · 推理',
-    abilityDesc: '无夜间技能，通过分辨真假预言家发言逻辑、银水线索与投票轨迹，投出关键放逐票。',
-    winGoal: '理清场上逻辑链站对真预言家，放逐全部3名狼人。',
+    abilityDesc: '没有夜间技能，白天根据大家的发言和投票找出真正的狼人并把他们投出去。',
+    winGoal: '认清真假预言家，投票淘汰全部3名狼人。',
   },
 }
 
 export const CLAIM_LABELS: Record<PublicClaim, string> = {
-  none: '未跳身份',
-  seer: '跳预言家',
-  witch: '跳女巫',
-  hunter: '跳猎人',
-  villager: '认平民',
+  none: '未亮牌',
+  seer: '自称预言家',
+  witch: '自称女巫',
+  hunter: '自称猎人',
+  villager: '自称平民',
 }
 
 const STANDARD_DECK: RoleId[] = [
@@ -132,13 +132,13 @@ export function checkTuBianWinner(seats: SeatPlayer[]): {
   if (gods.length === 0) {
     return {
       winner: 'wolf',
-      reason: '预言家、女巫、猎人三名神职全部出局，狼人阵营达成【屠神】获胜！',
+      reason: '预言家、女巫、猎人三名神职已全部出局，狼人阵营获胜！',
     }
   }
   if (villagers.length === 0) {
     return {
       winner: 'wolf',
-      reason: '三名平民全部出局，狼人阵营达成【屠民】获胜！',
+      reason: '三名平民已全部出局，狼人阵营获胜！',
     }
   }
   return { winner: null, reason: '' }
@@ -592,14 +592,14 @@ function resolveDawnPhase(prev: MatchState): MatchState {
       if (deadPlayer) {
         const lw =
           deadPlayer.role === 'seer'
-            ? `我是真预言家！首夜验过 ${
+            ? `我是真预言家！昨晚查了 ${
                 prev.realSeerChecks[0]
-                  ? `${prev.realSeerChecks[0].targetSeat}号是${prev.realSeerChecks[0].isWolf ? '查杀狼' : '金水好人'}`
-                  : '场上席位'
-              }，请好人看清对跳票型！`
+                  ? `${prev.realSeerChecks[0].targetSeat}号，他是${prev.realSeerChecks[0].isWolf ? '狼人' : '好人'}`
+                  : '场上玩家'
+              }，大家一定要看清今天的发言和投票！`
             : deadPlayer.role === 'witch'
-              ? '我是女巫首夜倒牌，请好人仔细盯紧今天对跳预言家的发言漏洞！'
-              : '首夜倒牌好人一张，请真预言家务必起跳带队，平民看清票型站边！'
+              ? '我是女巫，第一晚就被淘汰了，大家一定要仔细听今天自称预言家的人谁在撒谎！'
+              : '我是第一晚出局的好人，真预言家记得出来带队，大家别被假消息带偏了！'
         newLogs.push({
           id: uid('n1lw'),
           round: 1,
@@ -857,21 +857,22 @@ function generateAiSeatSpeech(state: MatchState, speaker: SeatPlayer): MatchStat
   let text = ''
 
   const seerJumpers = state.seats.filter((s) => s.publicClaim === 'seer')
+  const variantIdx = (speaker.seat + state.round) % 3
 
   if (speaker.role === 'seer') {
     claim = 'seer'
-    claimTag = '起跳预言家'
+    claimTag = '自称预言家'
     const latest = state.realSeerChecks[state.realSeerChecks.length - 1]
     const chain = state.realSeerChecks
-      .map((c) => `第${c.round}夜验${c.targetSeat}号【${c.isWolf ? '查杀' : '金水'}】`)
+      .map((c) => `第${c.round}晚查了${c.targetSeat}号（${c.isWolf ? '狼人' : '好人'}）`)
       .join('，')
     const rival = seerJumpers.find((j) => j.seat !== speaker.seat && j.alive)
     if (rival) {
-      text = `我是全场唯一真预言家！报查验：${chain || '首夜已完成查验'}。${rival.seat}号敢和我对跳预言家必是悍跳狼，今天好人全票跟我放逐 ${rival.seat}号！`
+      text = `我才是真预言家！${chain || '昨晚已经查验完毕'}。${rival.seat}号也在冒充预言家，他肯定是狼人，今天大家一起把 ${rival.seat}号投出去！`
       adjustAllGoodSuspicion(state, susp, rival.seat, 18, speaker.seat)
       adjustAllGoodSuspicion(state, susp, speaker.seat, -14)
     } else if (latest?.isWolf) {
-      text = `真预言家起跳报信息：${chain}！今天轮次非常清楚，请全桌好人集中票型先把查杀狼 ${latest.targetSeat}号放逐出局！`
+      text = `我是预言家，报一下查验结果：${chain}！信息很明确，建议大家今天集中票数，先把狼人 ${latest.targetSeat}号投出局！`
       adjustAllGoodSuspicion(state, susp, latest.targetSeat, 26, speaker.seat)
       adjustAllGoodSuspicion(state, susp, speaker.seat, -16)
     } else {
@@ -879,7 +880,7 @@ function generateAiSeatSpeech(state: MatchState, speaker: SeatPlayer): MatchStat
         speaker.seat,
         latest?.targetSeat ?? 0,
       ])
-      text = `真预言家亮牌：${chain}。后置位若有人敢悍跳对跳直接标狼打，暂归票外置位可疑的 ${topSus}号，听后置位表水。`
+      text = `我是预言家，${chain}。如果后面还有人自称预言家那一定是假冒的；目前我觉得 ${topSus}号有点可疑，先听大家发言。`
       if (latest) {
         adjustAllGoodSuspicion(state, susp, latest.targetSeat, -22, speaker.seat)
       }
@@ -887,57 +888,61 @@ function generateAiSeatSpeech(state: MatchState, speaker: SeatPlayer): MatchStat
     }
   } else if (speaker.role === 'werewolf' && speaker.wolfTactic === 'jump') {
     claim = 'seer'
-    claimTag = '起跳预言家'
+    claimTag = '自称预言家'
     const fakeList = state.fakeSeerChecks[speaker.seat] ?? []
     const latestFake = fakeList[fakeList.length - 1]
     const fakeChain = fakeList
-      .map((c) => `第${c.round}夜验${c.targetSeat}号【${c.isWolf ? '查杀' : '金水'}】`)
+      .map((c) => `第${c.round}晚查了${c.targetSeat}号（${c.isWolf ? '狼人' : '好人'}）`)
       .join('，')
     const rival = seerJumpers.find((j) => j.seat !== speaker.seat && j.alive)
     if (rival) {
-      text = `别听${rival.seat}号悍跳狡辩！我才是真预言家，${fakeChain}。${rival.seat}号视角漏洞百出，今天好人别分票，全票放逐 ${rival.seat}号！`
+      text = `别信${rival.seat}号胡说！我才是真预言家，${fakeChain}。${rival.seat}号明显在编故事，今天大家别分散投票，一起投 ${rival.seat}号！`
       adjustAllGoodSuspicion(state, susp, rival.seat, 11, speaker.seat)
     } else if (latestFake?.isWolf) {
-      text = `预言家起跳带队！${fakeChain}，心路历程很直接，看他状态就不像好人，今天全票跟我出 ${latestFake.targetSeat}号！`
+      text = `我是预言家！${fakeChain}，我觉得他刚才状态就很不对劲，今天建议大家跟我一起把 ${latestFake.targetSeat}号投出去！`
       adjustAllGoodSuspicion(state, susp, latestFake.targetSeat, 14, speaker.seat)
     } else {
       const pushSeat = pickNonWolfTarget(state, [speaker.seat, latestFake?.targetSeat ?? 0])
-      text = `我是预言家，${fakeChain}。外置位我看 ${pushSeat}号位置学和状态偏暗，今天建议重点听 ${pushSeat}号表水。`
+      text = `我是预言家，${fakeChain}。其他人里我觉得 ${pushSeat}号有点可疑，今天重点听听 ${pushSeat}号怎么说。`
     }
   } else if (
     speaker.role === 'witch' &&
     (state.round >= 2 || !state.witchAntidoteLeft)
   ) {
     claim = 'witch'
-    claimTag = '起跳女巫'
+    claimTag = '自称女巫'
     const silver = state.announcedSilverSeat
     const topSus = pickTopSuspectFor(state, susp, speaker.seat, [
       speaker.seat,
       silver ?? 0,
     ])
-    const silverMsg = silver ? `首夜银水是 ${silver}号，` : ''
-    text = `女巫牌起跳排坑！${silverMsg}好人视野已经逐步明朗，我手握药剂威慑，今天建议好人跟我归票放逐 ${topSus}号！`
+    const silverMsg = silver ? `第一晚我用解药救了 ${silver}号，` : ''
+    text = `我是女巫，出来帮大家理清局势！${silverMsg}综合目前的线索，我觉得 ${topSus}号最像狼人，建议今天一起投 ${topSus}号！`
     adjustAllGoodSuspicion(state, susp, speaker.seat, -28)
     if (silver) {
       adjustAllGoodSuspicion(state, susp, silver, -20)
     }
   } else if (speaker.role === 'werewolf') {
-    // 倒钩狼或冲锋狼
     const jumpTeammate = state.seats.find(
       (s) => s.alive && s.role === 'werewolf' && s.seat !== speaker.seat && s.publicClaim === 'seer',
     )
     const realSeerClaimant = seerJumpers.find((s) => s.role !== 'werewolf' && s.alive)
     const pushTarget = pickNonWolfTarget(state, [speaker.seat])
     if (speaker.wolfTactic === 'hook' && realSeerClaimant) {
-      text = `我认一张好人牌，听下来我反而觉得 ${realSeerClaimant.seat}号预言家面略大一点，但外置位 ${pushTarget}号发言太划水，今天想投 ${pushTarget}号看票型。`
+      text = `我是好人，听下来我更相信 ${realSeerClaimant.seat}号像真预言家，不过 ${pushTarget}号一直很可疑，今天我想先投 ${pushTarget}号试试。`
       adjustAllGoodSuspicion(state, susp, speaker.seat, -6)
     } else if (jumpTeammate) {
-      text = `平民表水，对比两边起跳状态，${jumpTeammate.seat}号的查验心路更扎实，我这轮站边 ${jumpTeammate.seat}号，建议出 ${realSeerClaimant?.seat ?? pushTarget}号。`
+      text = `我是普通平民，对比两位自称预言家的发言，${jumpTeammate.seat}号说得更可信，我支持 ${jumpTeammate.seat}号，建议投 ${realSeerClaimant?.seat ?? pushTarget}号。`
     } else {
-      text = `好人牌过麦表水，前置位信息还不够充分，重点盯后置位起跳情况，目前看 ${pushTarget}号嫌疑偏高。`
+      const earlyWolfLines = [
+        `我是好人，现在线索还不多，先听后面有没有预言家出来，目前看 ${pushTarget}号有点可疑。`,
+        `先简单说两句，我是普通好人，暂时还没看出谁是真预言家，不过感觉 ${pushTarget}号不太对劲。`,
+        `我是好人牌，前面信息太少了不好判断，重点留意一下 ${pushTarget}号和后面的发言吧。`,
+      ]
+      text = earlyWolfLines[variantIdx]
     }
   } else {
-    // 猎人（潜伏期）或平民严谨推理表水
+    // 猎人（潜伏期）或平民推理发言
     const aliveJumpers = seerJumpers.filter((s) => s.alive)
     const topSus = pickTopSuspectFor(state, susp, speaker.seat, [speaker.seat])
     if (aliveJumpers.length >= 2) {
@@ -945,11 +950,26 @@ function generateAiSeatSpeech(state: MatchState, speaker: SeatPlayer): MatchStat
         (a, b) => (susp[speaker.seat][a.seat] ?? 50) - (susp[speaker.seat][b.seat] ?? 50),
       )[0]
       const doubted = aliveJumpers.find((j) => j.seat !== trusted.seat) ?? aliveJumpers[1]
-      text = `闭眼好人表水：盘一下对跳逻辑，${trusted.seat}号查验视角更正，${doubted.seat}号像起跳抗推的悍跳狼，这轮我站边 ${trusted.seat}号，出 ${doubted.seat}号！`
+      const dualLines = [
+        `我是普通好人，对比两边发言，我觉得 ${trusted.seat}号更像真预言家，${doubted.seat}号像假冒的，今天我支持 ${trusted.seat}号，投 ${doubted.seat}号！`,
+        `场上两个预言家里，${trusted.seat}号的查验听起来更合理，${doubted.seat}号破绽有点多，这轮我跟投 ${doubted.seat}号。`,
+        `我是好人，两边都说自己是预言家，但 ${trusted.seat}号更可信一点，我准备把票投给 ${doubted.seat}号。`,
+      ]
+      text = dualLines[variantIdx]
     } else if (speaker.persona === 'rigorous') {
-      text = `闭眼好人牌，按屠边轮次算今天好人不能乱分票，综合场上已知发言矛盾，${topSus}号匪面最大，建议集中票型。`
+      const calmLines = [
+        `我是好人，大家今天别随便分散投票，结合目前的信息，${topSus}号嫌疑最大，建议集中投他。`,
+        `从现在的局势来看，好人必须团结起来，我觉得 ${topSus}号最像狼人，今天倾向投 ${topSus}号。`,
+        `我是普通好人，大家仔细听听每个人的漏洞，目前我最怀疑的是 ${topSus}号。`,
+      ]
+      text = calmLines[variantIdx]
     } else {
-      text = `平民牌表水，我底牌干净不怕查验，目前听下来 ${topSus}号视角偏匪，今天投票我会重点考虑挂 ${topSus}号。`
+      const casualLines = [
+        `我是平民，底牌很干净，听了一圈感觉 ${topSus}号最可疑，待会儿投票我打算投 ${topSus}号。`,
+        `普通好人发言，现在信息还不算全，但直觉觉得 ${topSus}号有点像狼人，先记着他。`,
+        `我就是个普通好人，大家别投错了，目前看下来 ${topSus}号嫌疑偏高，我会重点关注他。`,
+      ]
+      text = casualLines[variantIdx]
     }
   }
 
@@ -989,20 +1009,18 @@ export function submitHumanSpeech(
   let claimTag: string | undefined
 
   if (draft.claim === 'seer') {
-    claimTag = '起跳预言家'
+    claimTag = '自称预言家'
     if (draft.checkTarget !== null) {
       parts.push(
-        `我是预言家！昨夜查验 ${draft.checkTarget}号为【${draft.checkIsWolf ? '查杀狼人' : '金水好人'}】`,
+        `我是预言家！昨晚查了 ${draft.checkTarget}号，他是【${draft.checkIsWolf ? '狼人' : '好人'}】`,
       )
-      // 影响全场 AI 信念矩阵：若玩家真预言家或伪装合理则获信，若胡乱查杀真神职则遭该神职反感
+      // 影响全场 AI 信念矩阵：若玩家真预言家或伪装合理则获信，若胡乱诬陷好人则遭识破
       const checkedSeat = getSeat(state, draft.checkTarget)
       for (const ai of state.seats) {
         if (ai.isHuman || !ai.alive || ai.role === 'werewolf') continue
         if (ai.seat === draft.checkTarget && draft.checkIsWolf) {
-          // 被冤枉为查杀的好人立刻确认玩家是悍跳狼！
           susp[ai.seat][human.seat] = 96
         } else if (ai.role === 'seer') {
-          // 真预言家看到有人对跳预言家，确认对方是悍跳狼！
           susp[ai.seat][human.seat] = 98
         } else {
           susp[ai.seat][human.seat] = clamp((susp[ai.seat][human.seat] ?? 45) - 12)
@@ -1012,11 +1030,11 @@ export function submitHumanSpeech(
         }
       }
     } else {
-      parts.push('我是预言家起跳带队盘逻辑')
+      parts.push('我是预言家，出来带大家找狼人')
     }
   } else if (draft.claim === 'witch') {
-    claimTag = '起跳女巫'
-    parts.push('我是女巫起跳带队，手握药剂信息请好人信我')
+    claimTag = '自称女巫'
+    parts.push('我是女巫，手上有药水线索，请好人相信我')
     for (const ai of state.seats) {
       if (ai.isHuman || !ai.alive || ai.role === 'werewolf') continue
       if (ai.role === 'witch') {
@@ -1026,30 +1044,30 @@ export function submitHumanSpeech(
       }
     }
   } else if (draft.claim === 'hunter') {
-    claimTag = '起跳猎人'
-    parts.push('我亮猎人牌威慑全场，谁敢冲我直接猎弩带走')
+    claimTag = '自称猎人'
+    parts.push('我是猎人，如果被投出局我可以直接带走一个人')
     for (const ai of state.seats) {
       if (ai.isHuman || !ai.alive || ai.role === 'werewolf') continue
       susp[ai.seat][human.seat] =
         ai.role === 'hunter' ? 98 : clamp((susp[ai.seat][human.seat] ?? 45) - 14)
     }
   } else if (draft.claim === 'villager') {
-    claimTag = '认平民'
-    parts.push('我是一张闭眼平民好人牌，坦荡表水过麦')
+    claimTag = '自称平民'
+    parts.push('我是普通平民，绝对是好人')
   } else {
-    parts.push('好人阵营视角盘逻辑')
+    parts.push('我先正常分析一下局势')
   }
 
   if (draft.supportSeat !== null && draft.claim !== 'seer') {
-    parts.push(`本轮我明确站边认可 ${draft.supportSeat}号为好人`)
+    parts.push(`我比较相信 ${draft.supportSeat}号是好人`)
     adjustAllGoodSuspicion(state, susp, draft.supportSeat, -7, human.seat)
   }
 
   if (draft.accuseSeat !== null) {
-    parts.push(`重点怀疑 ${draft.accuseSeat}号逻辑变形，号召今天归票放逐 ${draft.accuseSeat}号！`)
+    parts.push(`我怀疑 ${draft.accuseSeat}号像狼人，建议今天大家一起投 ${draft.accuseSeat}号！`)
     adjustAllGoodSuspicion(state, susp, draft.accuseSeat, 14, human.seat)
   } else {
-    parts.push('归票位视后置位表水再定。')
+    parts.push('具体投谁先听后面的人说完再决定。')
   }
 
   const nextClaim = draft.claim !== 'none' ? draft.claim : human.publicClaim
@@ -1222,12 +1240,12 @@ export function stepPkSpeech(
     line = humanPkStatement
   } else if (speaker.role === 'werewolf') {
     const other = state.pkCandidates.find((c) => c !== speaker.seat) ?? 1
-    line = `PK台最后表水：我真是好人牌被抗推上台，${other}号票型明显有狼队友保驾，今天不出 ${other}号好人轮次必崩！`
+    line = `我是好人被冤枉了！刚才投我的明显有狼人带节奏，今天不把 ${other}号投出去，好人就要输了！`
   } else if (speaker.role === 'seer' || speaker.role === 'witch' || speaker.role === 'hunter') {
-    line = `PK台交底：我是真【${ROLE_SPECS[speaker.role].name}】神职牌！绝不能在PK台把我投出去，请好人回头改票投对面的狼位！`
+    line = `摊牌了，我是真【${ROLE_SPECS[speaker.role].name}】！千万别把我投出去，请大家改票投对面！`
   } else {
     const other = state.pkCandidates.find((c) => c !== speaker.seat) ?? 1
-    line = `PK台平民表水：我底牌纯白平民无私心，对比票型 ${other}号才是狼队冲票保护的对象，请好人改票出 ${other}号！`
+    line = `我真的是普通平民，大家看清刚才谁在保 ${other}号，请好人改票把 ${other}号投出去！`
   }
 
   const nextCursor = state.pkSpeechCursor + 1
@@ -1379,12 +1397,12 @@ function applyExileOutcome(
 
   const lastWords =
     exiledPlayer.role === 'werewolf'
-      ? `${exiledSeat}号遗言：好人票型算你们狠，但场上局势还没定，后置位继续盘吧。`
+      ? `${exiledSeat}号遗言：好吧这次算你们找对了，不过胜负还没分出来，继续吧。`
       : exiledPlayer.role === 'seer'
-        ? `${exiledSeat}号遗言：你们把真预言家投出去了！女巫晚上务必开毒清悍跳狼挽回轮次！`
+        ? `${exiledSeat}号遗言：你们把真预言家投出去了！女巫晚上记得把假冒预言家的人毒掉！`
         : exiledPlayer.role === 'witch'
-          ? `${exiledSeat}号遗言：女巫牌被抗推出局，请猎人和预言家稳住阵脚看清冲票狼位！`
-          : `${exiledSeat}号遗言：好人牌被误放一张，大家复盘刚才冲我票的那几张牌，狼就在里面！`
+          ? `${exiledSeat}号遗言：我是女巫被冤枉出局了，大家一定要盯紧刚才带头投我的人！`
+          : `${exiledSeat}号遗言：我是好人被投错了，大家回头看看刚才投我的那几位，狼人就在里面！`
 
   return {
     ...state,

@@ -164,7 +164,7 @@ export default function IndexPage() {
           <View className="ww-entry-top-bar">
             <View className="ww-gold-pill">
               <Text className="ww-gold-pill-text">
-                ☾ 9人预女猎标准局 · 随机身份
+                ☾ 9人标准狼人杀 · 随机身份
               </Text>
             </View>
           </View>
@@ -173,7 +173,7 @@ export default function IndexPage() {
             <Text className="ww-entry-heading">✦ 暗夜狼人杀推理局 ✦</Text>
             {isCompact ? null : (
               <Text className="ww-entry-sub">
-                3狼 · 预女猎 · 3民，随机分配身份即刻开局
+                3狼 · 神职 · 3民，随机身份即刻开局
               </Text>
             )}
 

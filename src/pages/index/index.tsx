@@ -108,16 +108,16 @@ const SERIF_TITLE_STYLE = {
 
 const PK_DEFENSE_OPTIONS: Array<{ tag: string; line: string }> = [
   {
-    tag: '被狼冲票',
-    line: '我是好人牌被狼队冲票抗推！请看清刚才投我的狼位，改票投对面！',
+    tag: '我是好人',
+    line: '我是好人被冤枉了！刚才带头投我的很可能就是狼人，请大家改票投对面！',
   },
   {
-    tag: '逻辑自洽',
-    line: '我发言前后一致，对面才是悍跳冲锋阵营，出我好人必亏轮次！',
+    tag: '发言合理',
+    line: '我前后说的都很清楚，对面才像在编造身份，投出我好人会很亏！',
   },
   {
-    tag: '号召改票',
-    line: '我底牌干净坦荡，请场外清醒好人分清真假预言家，把票挂给对面！',
+    tag: '请投对面',
+    line: '我绝对是好人阵营的，请大家看清真假预言家，把票改投给对面！',
   },
 ]
 
@@ -235,35 +235,35 @@ function buildSpeechPreview(
   if (draft.claim === 'seer') {
     if (draft.checkTarget !== null) {
       parts.push(
-        `我起跳预言家！昨夜查验 ${draft.checkTarget}号 是【${
-          draft.checkIsWolf ? '查杀狼人' : '金水好人'
+        `我是预言家！昨晚查了 ${draft.checkTarget}号，他是【${
+          draft.checkIsWolf ? '狼人' : '好人'
         }】`,
       )
     } else {
-      parts.push('我起跳预言家带队盘逻辑')
+      parts.push('我是预言家，出来带大家找狼人')
     }
   } else if (draft.claim === 'witch') {
     parts.push(
       witchSilverSeat !== null
-        ? `我起跳女巫，报出银水 ${witchSilverSeat}号`
-        : '我起跳女巫坐实神职视角',
+        ? `我是女巫，第一晚救下了 ${witchSilverSeat}号`
+        : '我是女巫，手上有药水线索',
     )
   } else if (draft.claim === 'hunter') {
-    parts.push('我亮猎人牌威慑全场，谁冲我直接猎弩带走')
+    parts.push('我是猎人，如果被投出局我可以直接带走一个人')
   } else if (draft.claim === 'villager') {
-    parts.push('我认闭眼平民牌坦荡表水')
+    parts.push('我是普通平民，绝对是好人')
   } else {
-    parts.push('好人阵营视角盘逻辑')
+    parts.push('我先正常分析一下局势')
   }
 
   if (draft.claim !== 'seer' && draft.supportSeat !== null) {
-    parts.push(`站边认可 ${draft.supportSeat}号为好人`)
+    parts.push(`我比较相信 ${draft.supportSeat}号是好人`)
   }
 
   if (draft.accuseSeat !== null) {
-    parts.push(`怀疑并归票放逐 ${draft.accuseSeat}号！`)
+    parts.push(`我怀疑 ${draft.accuseSeat}号像狼人，建议今天投他！`)
   } else {
-    parts.push('归票位视后置位表水再定。')
+    parts.push('具体投谁先听后面的人说完再决定。')
   }
 
   return parts.join('，')
@@ -704,7 +704,7 @@ export default function Index() {
                   seerChecked.isWolf ? 'text-white' : 'text-slate-950'
                 }`}
               >
-                {seerChecked.isWolf ? '杀' : '金'}
+                {seerChecked.isWolf ? '狼' : '好'}
               </Text>
             </View>
           ) : match.phase !== 'deal' && isWolfMate && !s.isHuman ? (
@@ -886,8 +886,8 @@ export default function Index() {
                   </View>
                   <Text className="block text-xs leading-5 text-slate-200">
                     {isHumanPkSpeaking
-                      ? '请在下方选择 PK 辩词并发送，争取场外好人改票。'
-                      : '请在下方组合你的身份、站边与归票立场，实时预览后一键发送。'}
+                      ? '请在下方选择你的辩解理由并发送，争取让大家改票。'
+                      : '请在下方选择你要表达的身份、信任对象和怀疑目标，预览后一键发送。'}
                   </Text>
                 </View>
               ) : (match.phase === 'day_speech' ||
@@ -1101,7 +1101,7 @@ export default function Index() {
                   <Text className="block text-xs font-semibold truncate text-center">
                     {`身份·${
                       speechDraft.claim === 'none'
-                        ? '表水'
+                        ? '不亮牌'
                         : CLAIM_LABELS[speechDraft.claim]
                     }`}
                   </Text>
@@ -1120,11 +1120,11 @@ export default function Index() {
                       ? `查验·${
                           speechDraft.checkTarget !== null
                             ? `${speechDraft.checkTarget}${
-                                speechDraft.checkIsWolf ? '杀' : '金'
+                                speechDraft.checkIsWolf ? '狼' : '好'
                               }`
                             : '选号'
                         }`
-                      : `站边·${
+                      : `相信·${
                           speechDraft.supportSeat !== null
                             ? `${speechDraft.supportSeat}号`
                             : '无'
@@ -1141,7 +1141,7 @@ export default function Index() {
                   }`}
                 >
                   <Text className="block text-xs font-semibold truncate text-center">
-                    {`归票·${
+                    {`怀疑·${
                       speechDraft.accuseSeat !== null
                         ? `${speechDraft.accuseSeat}号`
                         : '无'
@@ -1155,7 +1155,7 @@ export default function Index() {
                 <View className="flex items-center gap-1">
                   {(
                     [
-                      ['none', '表水'],
+                      ['none', '不亮牌'],
                       ['villager', '平民'],
                       ['seer', '预言家'],
                       ['witch', '女巫'],
@@ -1207,7 +1207,7 @@ export default function Index() {
                         speechDraft.checkIsWolf ? 'text-white' : 'text-slate-950'
                       }`}
                     >
-                      {speechDraft.checkIsWolf ? '查杀' : '金水'}
+                      {speechDraft.checkIsWolf ? '狼人' : '好人'}
                     </Text>
                   </View>
                   {match.seats
@@ -1591,7 +1591,7 @@ export default function Index() {
                     setMatch((m) => submitHumanHunterShot(m, null))
                   }}
                 >
-                  压弩放弃
+                  放弃带人
                 </Button>
                 <Button
                   size="default"
@@ -1859,7 +1859,7 @@ export default function Index() {
         <View className="fixed inset-0 z-40 flex items-center justify-center bg-slate-950/65 px-7">
           <View className="ww-card-reveal w-full max-w-xs rounded-2xl border border-amber-400/55 bg-slate-900/95 p-5 flex flex-col items-center text-center shadow-2xl">
             <Text className="block text-xs text-amber-300/85 mb-2">
-              9人预女猎标准局 · 随机分配身份
+              9人标准狼人杀 · 随机分配身份
             </Text>
 
             <Image
@@ -1929,7 +1929,7 @@ export default function Index() {
                 {`查验：${match.realSeerChecks
                   .map(
                     (c) =>
-                      `${c.targetSeat}号=${c.isWolf ? '查杀' : '金水'}`,
+                      `${c.targetSeat}号=${c.isWolf ? '狼人' : '好人'}`,
                   )
                   .join(' · ')}`}
               </Text>
