@@ -1,7 +1,7 @@
 /**
  * 暗夜狼人杀推理局 —— 兴趣卡落地页
  * 极简开局链路：点击进入即置身环绕圆桌，翻转提示随机身份后一键直接开局
- * 上方 3/4：9 名玩家头像顺时针环布屏幕四周（展示生存火漆章、发言呼吸光环与票向），合围中央单条指向发言者的聊天气泡（每条 3s）
+ * 上方 3/4：9 名玩家头像顺时针环布屏幕四周（展示生存火漆章、发言呼吸光环与票向），合围中央单条指向发言者的聊天气泡（每条 5s）
  * 下方 1/4：我方预发言实时预览、发言组合与极简单行数字操作舱；全部历史发言收归顶栏「日志」按钮
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -280,6 +280,7 @@ export default function Index() {
   const [showIdentityModal, setShowIdentityModal] = useState(false)
   const [showLogModal, setShowLogModal] = useState(false)
   const [showTruthModal, setShowTruthModal] = useState(false)
+  const [showRestartConfirmModal, setShowRestartConfirmModal] = useState(false)
   const [inspectSeatNum, setInspectSeatNum] = useState<number | null>(null)
 
   const autoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -384,9 +385,10 @@ export default function Index() {
     showIdentityModal ||
     showLogModal ||
     showTruthModal ||
+    showRestartConfirmModal ||
     inspectSeatNum !== null
 
-  // AI 发言每条持续 3 秒（3000ms）后自动切换下一位；开局死讯过渡 1200ms 切入首位发言
+  // AI 发言每条持续 5 秒（5000ms）后自动切换下一位；开局死讯过渡 1200ms 切入首位发言
   useEffect(() => {
     if (autoTimerRef.current) {
       clearTimeout(autoTimerRef.current)
@@ -395,7 +397,7 @@ export default function Index() {
     if (!pageVisible || autoFlowPaused || hasAnyModalOpen || !isAiSpeakingNow) {
       return undefined
     }
-    const delayMs = activeSpeechEntry === null ? 1200 : 3000
+    const delayMs = activeSpeechEntry === null ? 1200 : 5000
     autoTimerRef.current = setTimeout(() => {
       setMatch((m) => {
         if (m.phase === 'day_speech') {
@@ -462,6 +464,7 @@ export default function Index() {
     setShowIdentityModal(false)
     setShowLogModal(false)
     setShowTruthModal(false)
+    setShowRestartConfirmModal(false)
   }, [])
 
   // 提示身份后一键直接开始对局
@@ -800,7 +803,7 @@ export default function Index() {
             variant="outline"
             size="xs"
             className="border-slate-800 bg-slate-900/80 text-slate-300 px-2"
-            onClick={handleRestartMatch}
+            onClick={() => setShowRestartConfirmModal(true)}
           >
             <RotateCcw size={12} color="#CBD5E1" strokeWidth={2} />
             <Text className="ml-1 text-xs text-slate-300">重开</Text>
@@ -929,7 +932,7 @@ export default function Index() {
                           ) : null}
                         </View>
                         <Text className="text-xs text-slate-400 shrink-0">
-                          3s
+                          5s
                         </Text>
                       </View>
 
@@ -1023,7 +1026,7 @@ export default function Index() {
 
         {/* -------------------- 下方 ~1/4：极简我方发言与操作按钮舱 -------------------- */}
         <View className="basis-1/4 min-h-0 shrink-0 border-t border-amber-500/20 bg-slate-900/95 px-3 py-2 flex flex-col justify-center overflow-hidden">
-          {/* A. 白天 AI 自动发言流控制条（每条持续 3s） */}
+          {/* A. 白天 AI 自动发言流控制条（每条持续 5s，保留快进） */}
           {match.phase === 'day_speech' && !isHumanSpeaking ? (
             <View className="flex flex-col gap-2">
               <View className="flex items-center justify-between px-0.5">
@@ -1032,7 +1035,7 @@ export default function Index() {
                     ? `${displayedSpeakerSeat}号发言中（${Math.min(
                         match.speechCursor,
                         match.speechQueue.length,
-                      )}/${match.speechQueue.length} · 3s轮播）`
+                      )}/${match.speechQueue.length} · 5s轮播）`
                     : `即将开始发言（0/${match.speechQueue.length}）`}
                 </Text>
                 <Text className="text-xs text-slate-400">
@@ -2072,6 +2075,50 @@ export default function Index() {
             >
               返回牌桌
             </Button>
+          </View>
+        </View>
+      ) : null}
+
+      {/* 重开二次确认弹层 */}
+      {showRestartConfirmModal ? (
+        <View
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 px-7"
+          onClick={() => setShowRestartConfirmModal(false)}
+        >
+          <View
+            className="ww-bubble-enter w-full max-w-xs rounded-2xl border border-amber-400/50 bg-slate-900 p-4 text-center shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <View className="flex items-center justify-center gap-1.5 mb-2">
+              <RotateCcw size={15} color="#E8C170" strokeWidth={2} />
+              <Text
+                style={SERIF_TITLE_STYLE}
+                className="text-sm font-bold text-amber-200"
+              >
+                确认重新开局？
+              </Text>
+            </View>
+            <Text className="block text-xs leading-5 text-slate-300 mb-4 text-center">
+              当前对局进度与历史发言日志将被清空，并重新随机分配 9 人身份与席位。
+            </Text>
+            <View className="flex gap-2">
+              <Button
+                variant="outline"
+                size="sm"
+                className="flex-1 border-slate-700 bg-slate-950 text-slate-300"
+                onClick={() => setShowRestartConfirmModal(false)}
+              >
+                取消
+              </Button>
+              <Button
+                size="sm"
+                style={GOLD_BTN_STYLE}
+                className="flex-1 border border-amber-200/50 font-bold"
+                onClick={handleRestartMatch}
+              >
+                确认重开
+              </Button>
+            </View>
           </View>
         </View>
       ) : null}

@@ -87,7 +87,7 @@
   }
 }
 
-@keyframes wwSpeechTimer3s {
+@keyframes wwSpeechTimer5s {
   0% {
     transform: scaleX(1);
   }
@@ -98,7 +98,7 @@
 
 .ww-speech-timer {
   transform-origin: left center;
-  animation: wwSpeechTimer3s 3s linear forwards;
+  animation: wwSpeechTimer5s 5s linear forwards;
 }
 
 .ww-speech-timer-paused {
