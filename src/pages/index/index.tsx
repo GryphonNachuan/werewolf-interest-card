@@ -479,9 +479,12 @@ export default function Index() {
     match.phase === 'night_seer' ||
     match.phase === 'night_witch'
 
-  // 过滤掉冗余的初始化提示，供「日志」弹层展示完整历史发言与昼夜事件
+  // 过滤掉冗余的初始化提示，供「日志」弹层按最新优先（倒序）展示完整历史发言与昼夜事件
   const chatFeedEntries = useMemo(
-    () => match.publicLogs.filter((entry) => entry.stageLabel !== '牌局就绪'),
+    () =>
+      match.publicLogs
+        .filter((entry) => entry.stageLabel !== '牌局就绪')
+        .reverse(),
     [match.publicLogs],
   )
 
@@ -498,7 +501,7 @@ export default function Index() {
     inspectSeatNum !== null ? getSeat(match, inspectSeatNum) : null
   const inspectedLogs = useMemo(() => {
     if (inspectSeatNum === null) return []
-    return match.publicLogs.filter((l) => l.seat === inspectSeatNum)
+    return match.publicLogs.filter((l) => l.seat === inspectSeatNum).reverse()
   }, [match.publicLogs, inspectSeatNum])
 
   const humanCampWon =
@@ -753,12 +756,8 @@ export default function Index() {
       : match.phase === 'game_over'
         ? '对局结束'
         : isNightPhase
-          ? `第${match.round}夜 · 暗夜行动`
-          : match.phase === 'day_vote' || match.phase === 'day_pk_vote'
-            ? `第${match.round}天 · 放逐公投`
-            : match.phase === 'exile_result'
-              ? `第${match.round}天 · 票型揭晓`
-              : `第${match.round}天 · 圆桌发言`
+          ? `第${match.round}夜`
+          : `第${match.round}天`
 
   return (
     <View
@@ -783,9 +782,6 @@ export default function Index() {
             className="block text-sm font-bold text-amber-100 whitespace-nowrap"
           >
             {headerPhaseTitle}
-          </Text>
-          <Text className="block text-xs text-slate-400 whitespace-nowrap">
-            {`存活 ${alivePlayers.length}/9`}
           </Text>
         </View>
 
@@ -876,12 +872,9 @@ export default function Index() {
                   <View
                     className={`absolute w-3 h-3 rotate-45 bg-slate-900 border-amber-400/60 ${SLOT_POINTER_META.bottomCenter.tailClass}`}
                   />
-                  <View className="flex items-center justify-between mb-1">
+                  <View className="flex items-center mb-1">
                     <Text className="text-xs font-bold text-amber-300">
                       {`${SLOT_POINTER_META.bottomCenter.arrow} ${match.humanSeat}号·你 发言回合`}
-                    </Text>
-                    <Text className="text-xs text-slate-400">
-                      {isHumanPkSpeaking ? 'PK 辩词' : '圆桌发言'}
                     </Text>
                   </View>
                   <Text className="block text-xs leading-5 text-slate-200">
@@ -2089,7 +2082,7 @@ export default function Index() {
             className="ww-bubble-enter w-full max-w-xs rounded-2xl border border-amber-400/50 bg-slate-900 p-4 text-center shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <View className="flex items-center justify-center gap-1.5 mb-2">
+            <View className="flex items-center justify-center gap-1.5 mb-4">
               <RotateCcw size={15} color="#E8C170" strokeWidth={2} />
               <Text
                 style={SERIF_TITLE_STYLE}
@@ -2098,9 +2091,6 @@ export default function Index() {
                 确认重新开局？
               </Text>
             </View>
-            <Text className="block text-xs leading-5 text-slate-300 mb-4 text-center">
-              当前对局进度与历史发言日志将被清空，并重新随机分配 9 人身份与席位。
-            </Text>
             <View className="flex gap-2">
               <Button
                 variant="outline"
